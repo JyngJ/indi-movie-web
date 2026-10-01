@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "영화볼지도",
+    "slug": "yeonghwabolzido",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "yeonghwabolzido",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.yeonghwabolzido.app",
+      "appleTeamId": "3LDWS3M88X",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "ko",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "가까운 극장을 찾고 거리를 보여 주려고 위치를 사용해요"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF9F8",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "가까운 극장을 찾고 거리를 보여 주려고 위치를 사용해요"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
