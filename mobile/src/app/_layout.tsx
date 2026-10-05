@@ -9,6 +9,8 @@ SplashScreen.preventAutoHideAsync();
 /**
  * 네이티브 탭 바 + 탭마다 웹뷰 하나.
  * 탭 순서·이름은 웹 GlobalNav와 맞춘다. 첫 화면은 웹과 같이 상영작(index).
+ * 아이콘은 웹 MOBILE_TABS의 lucide 아이콘(map·clapperboard·bell·user-round)에 가장 가까운 SF Symbol.
+ * sf는 iOS 전용 — 안드로이드는 md(Material 아이콘 이름)를 넣기 전까지 아이콘이 비어 있다.
  */
 export default function TabLayout() {
   return (

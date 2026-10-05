@@ -42,10 +42,14 @@ function openInBrowser(url: string) {
 /** 탭 하나가 가진 웹뷰. 운영 사이트의 해당 경로를 띄우고 네이티브 기능을 연결한다 */
 export function SiteWebView({ tab }: { tab: TabName }) {
   const ref = useRef<WebView>(null);
+  // 다른 탭이 맡겨 둔 주소가 있으면 거기서, 없으면 탭 기본 경로에서 시작한다
   const initialUri = useMemo(() => takePendingTabUrl(tab) ?? `${SITE_URL}${pathForTab(tab)}`, [tab]);
+  // 웹 탭 바 숨김 · 위치 연결 · 탭 전환 가로채기 (injected-script.ts)
   const injected = useMemo(() => buildInjectedScript(tab), [tab]);
+  // 웹 watchPosition 요청 id → 네이티브 위치 구독. 끌 때 remove()가 필요해서 보관한다
   const watches = useRef(new Map<string, LocationSubscription>());
 
+  // 다른 탭이 이 탭으로 보낸 이동 요청 — 웹뷰 안에서 그 주소로 이동한다
   useEffect(
     () =>
       subscribeTabUrl(tab, (url) => {
@@ -64,6 +68,7 @@ export function SiteWebView({ tab }: { tab: TabName }) {
 
   const reply = (script: string) => ref.current?.injectJavaScript(script);
 
+  /** 웹 → 앱 메시지 처리 — 탭 전환 요청과 navigator.geolocation 대행 */
   const onMessage = async (event: WebViewMessageEvent) => {
     const msg = parseBridgeMessage(event.nativeEvent.data);
     if (!msg) return;
@@ -140,6 +145,7 @@ export function SiteWebView({ tab }: { tab: TabName }) {
         allowsInlineMediaPlayback
         startInLoadingState
         onLoadEnd={hideSplashOnce}
+        // 오프라인이면 다시 시도 화면, iOS가 웹뷰 프로세스를 죽이면 다시 불러온다
         renderError={() => <OfflineView onRetry={() => ref.current?.reload()} />}
         onContentProcessDidTerminate={() => ref.current?.reload()}
         webviewDebuggingEnabled={__DEV__}
