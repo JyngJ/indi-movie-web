@@ -1,7 +1,8 @@
 # 영화볼지도 네이티브 앱 전환 계획
 
-> 작성 2026-09-16 · 대상 저장소 `kkyom/indi-movie-app` · 웹 저장소 `JyngJ/indi-movie-web`(타인 소유)
+> 작성 2026-09-16 · 개정 2026-10-05 · 대상 저장소 `kkyom/indi-movie-app` · 웹 저장소 `JyngJ/indi-movie-web`(타인 소유)
 > 출시 순서 확정: **iOS 먼저, Android 나중**
+> 2026-10-01 셸을 Capacitor에서 **Expo(React Native)** 로 바꿨다. 로그인은 **Apple·카카오 2종**으로 확정(구글 제외).
 
 ---
 
@@ -10,7 +11,7 @@
 | 항목 | 내용 |
 |---|---|
 | 웹 저장소 | `JyngJ/indi-movie-web` — 모든 웹 변경은 **PR 요청**으로만 가능 |
-| 앱 저장소 | `kkyom/indi-movie-app` — 네이티브 셸, 빌드 설정, 스토어 자산 |
+| 앱 저장소 | `kkyom/indi-movie-app` — Expo 셸, 빌드 설정, 스토어 자산 |
 | Supabase | 웹 소유자의 프로젝트. 테이블 추가·RLS 변경은 **권한 요청 필요** |
 | 크롤러 RPi | 웹 소유자 운영. 알림 발송 배치가 여기서 돈다 |
 | 웹 스택 | Next.js 16 App Router, 서버 렌더링 의존(`force-dynamic`·ISR·`proxy.ts` 세션 갱신) → **정적 번들 추출 불가** |
@@ -22,17 +23,18 @@
 
 ## 1. 방식
 
-**Capacitor + 원격 URL**. 네이티브 셸이 운영 도메인(`www.xn--hq1bv8o5phw2d7wt.com`)을 WebView로 띄우고, 푸시·로그인·공유·위치는 네이티브 플러그인이 맡는다.
+**Expo(React Native) 셸 + 네이티브 탭 바 + 탭별 웹뷰**. 탭 바와 탭 전환은 네이티브(`expo-router`의 `NativeTabs`)가 맡고, 각 탭(지도·상영작·소식·MY)은 운영 도메인(`www.xn--hq1bv8o5phw2d7wt.com`)의 해당 경로를 `react-native-webview`로 띄운다. 로그인·푸시·공유·위치는 네이티브 모듈이 맡는다.
 
 선택 이유
-- 웹이 서버 렌더링에 깊게 의존해서 정적 번들을 뽑을 수 없다.
+- 웹이 서버 렌더링에 깊게 의존해서 정적 번들을 뽑을 수 없다. 화면은 웹을 그대로 띄운다.
 - 상영 데이터가 매일 바뀌므로 오프라인 번들의 이득이 거의 없다.
 - 웹 코드를 내가 유지보수하지 않으므로, 앱이 웹 UI를 복제하면 두 사람이 같은 화면을 따로 관리하게 된다.
+- Capacitor 대신 RN을 고른 이유: 탭 바·탭 전환·스플래시가 진짜 네이티브라 "웹사이트를 감싼 앱"으로 덜 보인다(4.2 대응). 이후 화면 일부를 네이티브로 옮길 길도 열려 있다. Capacitor `server.url`이 공식 지원 경로 밖이라는 문제도 없어진다.
 
 받아들이는 위험
-- Capacitor 공식 문서는 `server.url`을 개발용으로 안내한다. 금지는 아니나 공식 지원 경로 밖이다.
-- 웹이 마크업을 바꾸면 앱의 주입 스크립트가 깨질 수 있다(§2 요청이 수용되면 주입 의존도가 낮아진다).
-- Apple 심사 4.2 / 4.2.2 — §4에서 대응한다.
+- 웹이 마크업을 바꾸면 앱의 주입 스크립트(`src/lib/web-bridge/injected-script.ts`)가 깨질 수 있다. 지금은 웹 탭 바 숨김(`nav[aria-label="주요 메뉴"]`)과 탭 경로 링크 가로채기가 웹 마크업에 의존한다. §2 요청이 수용되면 이 부분을 웹 쪽 분기로 옮긴다.
+- 탭마다 웹뷰가 따로라 탭끼리 화면 상태(스크롤·필터)를 공유하지 않는다. 로그인 쿠키는 같은 WKWebView 저장소를 쓰므로 공유된다.
+- Apple 심사 4.2 / 4.2.2 — §5에서 대응한다.
 
 ---
 
@@ -42,17 +44,17 @@
 
 ### PR-W1 · 앱 모드 인식 (필수, 작음)
 - User-Agent에 앱 표식(`YeonghwaApp/1.0`)이 있으면 `isNativeApp()`이 참이 되는 모듈 추가
-- 앱에서 숨길 것: 가로 회전 차단 오버레이, 웹 전용 안내, FAQ의 "앱 없음" 문구
+- 앱에서 숨길 것: 웹 하단 탭 바(지금은 주입 CSS로 숨김), 가로 회전 차단 오버레이, 웹 전용 안내, FAQ의 "앱 없음" 문구
 - 기존 감사 게이트(`audit:ui:check`·`audit:writing:check`) 통과 상태로 제출
 
 ### PR-W2 · 네이티브 로그인 브리지 (필수, iOS 심사 직결)
-문제: 구글은 WebView 내 OAuth를 차단하고(`disallowed_useragent`), 시스템 브라우저로 로그인해도 그 쿠키는 WebView로 넘어오지 않는다. Apple 로그인도 같은 문제를 갖는다.
+문제: Apple 로그인은 시스템 화면(`expo-apple-authentication`)에서 끝나고, 그 결과가 WebView 안 Supabase 세션으로 자동으로 넘어오지 않는다.
 
-해결: 네이티브 SDK가 받은 `id_token`을 WebView 안 Supabase 브라우저 클라이언트의 `signInWithIdToken`으로 넘기는 경로를 만든다.
+해결: 네이티브가 받은 `id_token`을 WebView 안 Supabase 브라우저 클라이언트의 `signInWithIdToken`으로 넘기는 경로를 만든다.
 - 앱이 호출할 수 있는 브리지 함수를 웹에 노출(`window.__ymNativeAuth`)
 - `AuthRepository`에 네이티브 분기 추가 — 인터페이스가 이미 분리돼 있어 경계 안에서 끝난다
-- 카카오는 이미 `signInWithIdToken` 방식이라 nonce 처리를 재사용
 - Supabase 대시보드에 **Apple 프로바이더 활성화** 필요(권한 요청 항목)
+- 카카오: 지금은 카카오 인증 주소(`kauth.kakao.com` 등)를 웹뷰 안에 남겨 둬서(`navigation-policy.ts`의 `IN_WEBVIEW_HOSTS`) 웹 OAuth가 웹뷰 안에서 끝나고, 별도 브리지 없이 동작한다. 카카오톡 앱 간편로그인이 필요해지면 네이티브 SDK + 같은 브리지로 옮긴다 — 웹 카카오 로그인이 이미 `signInWithIdToken` 방식이라 nonce 처리를 재사용할 수 있다.
 
 ### PR-W3 · 딥링크 검증 파일 (필수, 작음)
 - `public/.well-known/apple-app-site-association` (Content-Type `application/json`, 확장자 없음)
@@ -62,7 +64,7 @@
 ### PR-W4 · 푸시 발송 (알림을 켤 경우)
 - `device_tokens` 테이블 + RLS (Supabase 권한 요청)
 - `notification_prefs.channel`에 `push` 추가
-- `src/lib/notifications/dispatch.ts`의 sender 자리에 FCM sender 연결 — 방해 금지 시간대·중복 방지는 기존 로직 재사용
+- `src/lib/notifications/dispatch.ts`의 sender 자리에 푸시 sender 연결(Expo Push 또는 FCM/APNs 직접, §7) — 방해 금지 시간대·중복 방지는 기존 로직 재사용
 - RPi crontab에서 `notify:favorites` 실행 시 발송이 켜지도록 협의
 
 > 토큰 **등록**은 WebView 안에서 Supabase 클라이언트로 직접 할 수 있어 웹 코드 변경이 적다. **발송**은 웹 소유자 영역이라 협의가 필수다.
@@ -73,25 +75,32 @@
 
 ```
 indi-movie-app/
-├── ios/            # Xcode 프로젝트
-├── android/        # Gradle 프로젝트
-├── src/            # 셸 자산 — 오프라인 화면, 부트스트랩 스크립트
-├── scripts/        # 빌드·배포 스크립트
+├── src/
+│   ├── app/              # expo-router 라우트 — _layout(NativeTabs) + 탭 4개(map·index·feed·my)
+│   ├── components/       # site-webview(탭별 웹뷰), offline-view(로드 실패 화면)
+│   ├── lib/
+│   │   ├── navigation-policy.ts   # 주소를 어디서 열지 정하는 순수 함수(stay·switchTab·browser)
+│   │   ├── tab-navigation.ts
+│   │   └── web-bridge/            # 주입 스크립트, 웹↔앱 메시지, 네이티브 위치 연결
+│   └── constants/        # 사이트 주소, 테마
+├── assets/               # 아이콘·스플래시
+├── scripts/
 ├── docs/
-└── capacitor.config.ts
+└── app.json              # 네이티브 설정 — ios/·android/는 생성물(CNG)이라 직접 고치지 않는다
 ```
 
-- Capacitor 설정, 스플래시·아이콘, 세로 고정, 상태바
-- 네이티브 로그인 SDK 3종(Apple·카카오·구글) 연동과 브리지 호출
-- 푸시 수신·권한·토큰 획득
-- 외부 예매 링크를 인앱 브라우저로 여는 네비게이션 정책
+- 스플래시·아이콘, 세로 고정, 상태바, 네이티브 탭 바 (완료)
+- 웹 탭 바 숨김, 다른 탭 경로 링크를 네이티브 탭 전환으로 넘기기 (완료, 주입 스크립트)
+- 위치를 네이티브 권한으로 연결 — `navigator.geolocation` 폴리필 (완료)
+- 외부 예매 링크를 인앱 브라우저(`expo-web-browser`)로 여는 네비게이션 정책 (완료)
+- 오프라인·로드 실패 화면 (완료)
+- 네이티브 로그인 2종(Apple·카카오) 연동과 브리지 호출
+- 푸시 수신·권한·토큰 획득(`expo-notifications`)
 - 카카오톡 앱 전환(`kakaotalk://`)·`intent://` 스킴 처리
-- 오프라인·로드 실패 화면(번들 동봉)
-- Android 뒤로가기, iOS 스와이프 뒤로가기
-- 웹 PR이 지연될 경우를 대비한 **주입 스크립트 폴백**(WKUserScript로 CSS·JS 주입)
-- 스토어 자산, 심사 노트, 릴리스 빌드
+- Android 뒤로가기, iOS 스와이프 뒤로가기(웹뷰 히스토리)
+- 스토어 자산, 심사 노트, EAS 릴리스 빌드
 
-브랜치 규칙은 웹 저장소의 `AGENTS.md`를 따른다(`feature/`·`fix/`·`docs/`, main 직접 작업 금지, PR 없는 머지 금지).
+브랜치 규칙은 웹 저장소의 `AGENTS.md`를 따른다(`feature/`·`fix/`·`docs/`, main 직접 작업 금지, PR 없는 머지 금지). Expo 작업 규칙은 이 저장소의 `AGENTS.md`.
 
 ---
 
@@ -101,37 +110,38 @@ indi-movie-app/
 1. **웹 소유자와 §2 협의** — 가장 먼저. 여기서 막히면 나머지가 무의미하다
 2. Apple Developer 가입(연 $99). 심사 계정 승인에 며칠 걸릴 수 있다
 3. Google Play Console 가입($25) — **개인 계정이면 비공개 테스트 트랙을 지금 열어 14일 시계를 시작한다**
-4. 번들 ID 확정(`com.yeonghwabolzido.app`), Firebase 프로젝트 생성(FCM)
+4. 번들 ID 확정(`com.yeonghwabolzido.app`, `app.json`에 반영됨), 푸시 경로 결정(§7)
 5. 개인정보처리방침에 푸시 토큰·기기 정보 추가(웹 PR 또는 앱 내 별도 고지)
 6. 위치기반서비스사업 신고 해당 여부 확인(방통위)
 
-### Phase 1 — 셸 (1주)
-Capacitor 스캐폴딩, 원격 URL 로드, 스플래시·아이콘, 세로 고정, 오프라인 화면, 뒤로가기, 인앱 브라우저 정책.
-→ 이 시점에 실기기에서 전 화면을 돌려 보고 WebView 전용 버그(바텀시트 드래그·키보드·safe-area) 목록을 만든다.
+### Phase 1 — 셸 (완료, `feature/expo-shell`)
+Expo 스캐폴딩, 네이티브 탭 바 + 탭별 웹뷰, 스플래시·아이콘, 세로 고정, 오프라인 화면, 인앱 브라우저 정책, 네이티브 위치 연결. 2026-10-05 데모.
+→ 남은 일: 실기기에서 전 화면을 돌려 보고 WebView 전용 버그(바텀시트 드래그·키보드·safe-area) 목록을 만든다. 웹뷰 위치 추적 정리(`fix/geo-watch-cleanup`)도 여기에 포함한다.
 
-### Phase 2 — 인증 (1.5주, 가장 어려움)
-PR-W2 기반. Apple → 카카오 → 구글 순으로 붙인다. Apple을 먼저 하는 이유는 심사 필수 요건이면서 가장 까다롭기 때문이다.
-- Supabase Apple 프로바이더 설정, Sign in with Apple 인증서
+### Phase 2 — 인증 (1주, 가장 어려움)
+PR-W2 기반. Apple → 카카오 순으로 붙인다. Apple을 먼저 하는 이유는 심사 필수 요건(4.8)이면서 가장 까다롭기 때문이다.
+- Supabase Apple 프로바이더 설정, Sign in with Apple capability(`app.json`의 `ios.usesAppleSignIn`)
+- 카카오가 지금 방식(웹뷰 안 OAuth)으로 실기기에서 끝까지 동작하는지 확인 — 간편로그인이 필요하면 네이티브 SDK로 전환
 - 로그아웃·계정 삭제가 앱에서도 동작하는지 확인
 - 카카오 "나에게 보내기" 토큰 저장 경로는 네이티브 흐름에서 따로 검토
 
 ### Phase 3 — 푸시·네이티브 기능 (1주)
-FCM 연동, 토큰 등록, 권한 요청 시점(첫 실행이 아니라 **관심 하트를 처음 누를 때**), 네이티브 공유 시트, 위치 권한 문구, 햅틱.
+푸시 연동, 토큰 등록, 권한 요청 시점(첫 실행이 아니라 **관심 하트를 처음 누를 때**), 네이티브 공유 시트, 햅틱.
 
 ### Phase 4 — 딥링크 (0.5주)
-PR-W3 배포 후 Universal Links 검증. 공유 링크(`/movie/[id]`, `?showtime=`)와 푸시 탭 처리.
+PR-W3 배포 후 Universal Links 검증(`app.json`의 `ios.associatedDomains`). 공유 링크(`/movie/[id]`, `?showtime=`)를 알맞은 탭의 웹뷰로 여는 처리와 푸시 탭 처리.
 
 ### Phase 5 — iOS 제출 (1주 + 심사)
 - Privacy Manifest, 개인정보 라벨(PostHog 수집 항목 반영)
-- iPad 미지원이면 iPhone 전용으로 설정
-- TestFlight 내부 테스트
+- iPhone 전용(`supportsTablet: false`, 반영됨)
+- EAS 빌드 → TestFlight 내부 테스트
 - 심사 노트에 네이티브 기능 위치와 푸시 확인 방법을 구체적으로 기재
 - 비행기 모드·로그인 없는 상태·계정 삭제 경로를 제출 전 직접 점검
 
 ### Phase 6 — Android 출시 (iOS 승인 후 1~2주)
-iOS에서 나온 버그를 반영한 뒤 Play 비공개 테스트 → 프로덕션. 트랙은 Phase 0에서 이미 열려 있다.
+iOS에서 나온 버그를 반영한 뒤 Play 비공개 테스트 → 프로덕션. 트랙은 Phase 0에서 이미 열려 있다. 탭 아이콘(지금은 SF Symbol만 있어 Android에서 비어 있음)과 뒤로가기는 Android에서 따로 손본다.
 
-**합계 약 6주 + 심사 기간.** Phase 0의 협의 결과에 따라 앞뒤로 크게 움직인다.
+**남은 기간 약 4~5주 + 심사 기간.** Phase 0의 협의 결과에 따라 앞뒤로 크게 움직인다.
 
 ---
 
@@ -139,16 +149,17 @@ iOS에서 나온 버그를 반영한 뒤 Play 비공개 테스트 → 프로덕�
 
 기능
 - [ ] 푸시 알림 (관심 대상 새 상영·막바지) — 가장 설득력 있는 항목
-- [ ] 네이티브 로그인 3종 (Apple 포함 — 4.8 필수)
+- [ ] 네이티브 로그인 2종 (Apple·카카오 — 카카오 로그인을 제공하므로 Apple 로그인이 4.8 필수)
 - [ ] 네이티브 공유 시트
 - [ ] 딥링크로 앱 화면 직접 열기
-- [ ] 위치 권한을 네이티브로 요청
+- [x] 위치 권한을 네이티브로 요청
+- [x] 네이티브 탭 바
 
 웹사이트처럼 보이지 않게
-- [ ] 외부 링크는 인앱 브라우저 — 앱을 빠져나가 돌아오지 못하는 경로가 없을 것
-- [ ] 브라우저식 푸터·앱 설치 유도·웹 전용 문구 숨김
-- [ ] 네트워크 없을 때 흰 화면 대신 안내 화면
-- [ ] 스플래시 이후 첫 화면이 지체 없이 뜰 것
+- [x] 외부 링크는 인앱 브라우저 — 앱을 빠져나가 돌아오지 못하는 경로가 없을 것
+- [ ] 브라우저식 푸터·앱 설치 유도·웹 전용 문구 숨김 (웹 탭 바는 숨김 완료)
+- [x] 네트워크 없을 때 흰 화면 대신 안내 화면
+- [x] 스플래시 이후 첫 화면이 지체 없이 뜰 것 (상영작 탭 로드가 끝난 뒤 스플래시를 내림)
 
 요건
 - [ ] 로그인 없이 핵심 기능 사용 가능 (현재 충족)
@@ -159,19 +170,24 @@ iOS에서 나온 버그를 반영한 뒤 Play 비공개 테스트 → 프로덕�
 
 ## 6. 협업이 불가능할 때의 대안
 
-§2가 거절되면 원격 URL 방식은 로그인과 딥링크를 구현할 수 없어 4.2 통과가 어렵다. 그 경우:
+§2가 거절되면 웹뷰 방식으로는 Apple 로그인과 딥링크를 구현할 수 없어 4.2·4.8 통과가 어렵다. 그 경우:
 
 | 대안 | 내용 | 비용 |
 |---|---|---|
-| B. 자체 UI + 공개 API | `/api/public/*`를 네이티브 HTTP로 호출(CORS 우회)하고 화면을 앱에서 다시 만든다. 웹 의존 없음 | 2~3개월. API가 예고 없이 바뀔 위험 |
-| A'. 주입 방식 | WKUserScript로 CSS·JS를 주입해 앱 전용 분기를 흉내 낸다. 로그인은 카카오만 | 마크업 변경에 취약, 심사 위험 잔존 |
+| B. 자체 UI + 공개 API | `/api/public/*`를 네이티브 HTTP로 호출(CORS 우회)하고 화면을 RN으로 다시 만든다. 셸이 이미 RN이라 탭 단위로 하나씩 옮길 수 있다 | 2~3개월. API가 예고 없이 바뀔 위험 |
+| A'. 주입 방식 | `injectedJavaScriptBeforeContentLoaded`로 CSS·JS를 주입해 앱 전용 분기를 흉내 낸다(지금 쓰는 방식의 확장). 로그인은 카카오만 남는데, 그러면 4.8에 걸리므로 iOS에서는 로그인을 빼야 한다 | 마크업 변경에 취약, 심사 위험 잔존 |
 
 ---
 
-## 7. 미결정 항목
+## 7. 결정 항목
 
-1. **Apple 로그인 추가 확정** — 안 하면 iOS에서 로그인 기능 자체를 빼야 한다
-2. **알림 채널** — 앱 푸시로 단일화할지, 카카오와 병행할지 (PR-W4 범위가 달라진다)
+결정됨
+- **셸**: Expo(React Native) + 네이티브 탭 바 + 탭별 웹뷰 (2026-10-01)
+- **로그인**: Apple·카카오 2종. 구글은 넣지 않는다
+
+미결정
+1. **알림 채널** — 앱 푸시로 단일화할지, 카카오와 병행할지 (PR-W4 범위가 달라진다)
+2. **푸시 경로** — Expo Push Service를 쓸지, FCM/APNs를 직접 쓸지
 3. **Play Console 계정 유형** — 개인이면 14일 테스트, 사업자면 면제
-4. **Supabase·Firebase 소유권** — 웹 소유자 계정에 둘지, 앱용 Firebase만 내가 소유할지
+4. **Supabase·푸시 설정 소유권** — 웹 소유자 계정에 둘지, 앱용 푸시 설정만 내가 소유할지
 5. **웹 소유자와의 역할 분담** — §2 PR을 내가 작성하고 리뷰만 받을지, 요구사항만 전달할지
