@@ -1,4 +1,4 @@
-import { TAB_ROUTES, type TabName } from '@/lib/navigation-policy';
+import { OWNER_TAB_JS, TAB_ROUTES, type TabName } from '@/lib/navigation-policy';
 
 /**
  * 웹 문서가 그려지기 전에 주입하는 스크립트.
@@ -67,13 +67,7 @@ export function buildInjectedScript(tab: TabName): string {
   }
 
   // 3. 다른 탭 경로로 가는 링크 → 네이티브 탭 전환
-  function ownerTab(path) {
-    for (var i = 0; i < CONFIG.routes.length; i++) {
-      var r = CONFIG.routes[i];
-      if (path === r.path || (r.prefix && path.indexOf(r.path + '/') === 0)) return r.tab;
-    }
-    return null;
-  }
+  ${OWNER_TAB_JS}
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -81,7 +75,7 @@ export function buildInjectedScript(tab: TabName): string {
     var url;
     try { url = new URL(a.href, location.href); } catch (err) { return; }
     if (url.origin !== location.origin) return;
-    var owner = ownerTab(url.pathname);
+    var owner = ownerTab(CONFIG.routes, url.pathname);
     if (!owner || owner === CONFIG.tab) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -97,7 +91,7 @@ export function buildInjectedScript(tab: TabName): string {
     if (href != null) {
       try {
         var next = new URL(String(href), location.href);
-        var owner = ownerTab(next.pathname);
+        var owner = ownerTab(CONFIG.routes, next.pathname);
         if (owner && owner !== CONFIG.tab) post({ type: 'switch-tab', url: next.href, back: true });
       } catch (err) {}
     }

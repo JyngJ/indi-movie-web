@@ -21,7 +21,7 @@ export type NavigationDecision =
 
 /**
  * 각 탭이 맡는 경로. 상영작 탭('/')은 루트만 맡고, 상세 경로는 어느 탭에서든 그 자리에서 연다.
- * 주입 스크립트도 이 표를 그대로 받아 쓴다 — 규칙을 두 곳에 적지 않는다.
+ * 주입 스크립트도 이 표를 그대로 받아 쓴다.
  */
 export const TAB_ROUTES: readonly { tab: TabName; path: string; prefix: boolean }[] = [
   { tab: 'map', path: '/map', prefix: false },
@@ -36,6 +36,15 @@ export function tabForPath(pathname: string): TabName | null {
   );
   return route?.tab ?? null;
 }
+
+/** 웹뷰에 주입하는 tabForPath — 함수는 웹뷰로 못 넘겨서 따로 적는다. 둘이 같은지는 테스트가 검사한다 */
+export const OWNER_TAB_JS = `function ownerTab(routes, path) {
+    for (var i = 0; i < routes.length; i++) {
+      var r = routes[i];
+      if (path === r.path || (r.prefix && path.indexOf(r.path + '/') === 0)) return r.tab;
+    }
+    return null;
+  }`;
 
 export function pathForTab(tab: TabName): string {
   return TAB_ROUTES.find((r) => r.tab === tab)!.path;
