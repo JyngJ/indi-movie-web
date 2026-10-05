@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-import { OWNER_TAB_JS, TAB_ROUTES, decideNavigation, tabForPath, type TabName } from './navigation-policy.ts';
+import {
+  OWNER_TAB_JS,
+  TAB_ROUTES,
+  decideNavigation,
+  isSiteUrl,
+  tabForPath,
+  type TabName,
+} from './navigation-policy.ts';
 
 const SITE = 'https://www.xn--hq1bv8o5phw2d7wt.com';
 
@@ -27,6 +34,13 @@ test('탭 경로 판정 — 상영작은 루트만, 소식·MY는 하위 경로�
     assert.equal(tabForPath(path), tab, `tabForPath ${path}`);
     assert.equal(injectedOwnerTab(TAB_ROUTES, path), tab, `ownerTab ${path}`);
   }
+});
+
+test('우리 사이트 판정 — 브리지 메시지는 사이트 페이지에서 온 것만 받는다', () => {
+  assert.equal(isSiteUrl(`${SITE}/map?theater=7`, SITE), true);
+  assert.equal(isSiteUrl('https://kauth.kakao.com/oauth/authorize', SITE), false);
+  assert.equal(isSiteUrl('about:blank', SITE), false);
+  assert.equal(isSiteUrl('not a url', SITE), false);
 });
 
 test('상세 화면은 지금 탭에서 연다', () => {

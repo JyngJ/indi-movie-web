@@ -16,11 +16,13 @@ import { OWNER_TAB_JS, TAB_ROUTES, type TabName } from '@/lib/navigation-policy'
 /** iOS 탭 바 높이(홈 인디케이터 제외). 홈 인디케이터 몫은 웹이 env(safe-area-inset-bottom)으로 더한다 */
 const NATIVE_TAB_BAR_HEIGHT = 49;
 
-export function buildInjectedScript(tab: TabName): string {
-  const config = JSON.stringify({ tab, routes: TAB_ROUTES });
+export function buildInjectedScript(tab: TabName, siteHost: string): string {
+  const config = JSON.stringify({ tab, siteHost, routes: TAB_ROUTES });
   return `(function () {
-  if (window.__ymBridge) return;
   var CONFIG = ${config};
+  // 외부 페이지(카카오 로그인 등)에는 아무것도 깔지 않는다 — 앱도 그 페이지의 메시지는 받지 않는다
+  if (location.host !== CONFIG.siteHost) return;
+  if (window.__ymBridge) return;
   function post(msg) { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
 
   // 1. 웹 탭 바 숨기기

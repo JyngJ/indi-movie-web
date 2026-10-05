@@ -50,6 +50,15 @@ export function pathForTab(tab: TabName): string {
   return TAB_ROUTES.find((r) => r.tab === tab)!.path;
 }
 
+/** 우리 사이트 주소인가 — 웹뷰에서 열지, 브리지 메시지를 받을지 정하는 기준 */
+export function isSiteUrl(rawUrl: string, siteUrl: string): boolean {
+  try {
+    return new URL(rawUrl).host === new URL(siteUrl).host;
+  } catch {
+    return false;
+  }
+}
+
 export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: TabName): NavigationDecision {
   let url: URL;
   try {
@@ -60,8 +69,7 @@ export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: Ta
   // about:blank·data:·blob:은 웹뷰가 처리하고, tel:·mailto: 등은 WebView의 originWhitelist가 시스템 앱으로 넘긴다
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { kind: 'stay' };
 
-  const site = new URL(siteUrl);
-  if (url.host !== site.host) {
+  if (!isSiteUrl(rawUrl, siteUrl)) {
     return IN_WEBVIEW_HOSTS.includes(url.hostname) ? { kind: 'stay' } : { kind: 'browser', url: rawUrl };
   }
 

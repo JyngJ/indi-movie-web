@@ -11,7 +11,7 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 import { OfflineView } from '@/components/offline-view';
 import { APP_USER_AGENT, SITE_URL } from '@/constants/site';
 import { colors } from '@/constants/theme';
-import { decideNavigation, pathForTab, type TabName } from '@/lib/navigation-policy';
+import { decideNavigation, isSiteUrl, pathForTab, type TabName } from '@/lib/navigation-policy';
 import { requestTabUrl, subscribeTabUrl, takePendingTabUrl } from '@/lib/tab-navigation';
 import { GeoError, getPermissionState, getPosition, watchPosition } from '@/lib/web-bridge/geolocation';
 import { buildInjectedScript } from '@/lib/web-bridge/injected-script';
@@ -47,7 +47,7 @@ export function SiteWebView({ tab }: { tab: TabName }) {
   // 다른 탭이 맡겨 둔 주소가 있으면 거기서, 없으면 탭 기본 경로에서 시작한다
   const initialUri = useMemo(() => takePendingTabUrl(tab) ?? `${SITE_URL}${pathForTab(tab)}`, [tab]);
   // 웹 탭 바 숨김 · 위치 연결 · 탭 전환 가로채기 (injected-script.ts)
-  const injected = useMemo(() => buildInjectedScript(tab), [tab]);
+  const injected = useMemo(() => buildInjectedScript(tab, new URL(SITE_URL).host), [tab]);
   // 웹 watchPosition 요청 id → 네이티브 위치 구독. 끌 때 remove()가 필요해서 보관한다
   const watches = useRef(new Map<string, LocationSubscription>());
 
@@ -72,6 +72,8 @@ export function SiteWebView({ tab }: { tab: TabName }) {
 
   /** 웹 → 앱 메시지 처리 — 탭 전환 요청과 navigator.geolocation 대행 */
   const onMessage = async (event: WebViewMessageEvent) => {
+    // postMessage는 웹뷰 안의 모든 페이지가 쓸 수 있다 — 카카오 로그인 같은 외부 페이지의 메시지는 받지 않는다
+    if (!isSiteUrl(event.nativeEvent.url, SITE_URL)) return;
     const msg = parseBridgeMessage(event.nativeEvent.data);
     if (!msg) return;
 
