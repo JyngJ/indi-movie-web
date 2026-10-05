@@ -17,6 +17,8 @@ import { GeoError, getPermissionState, getPosition, watchPosition } from '@/lib/
 import { buildInjectedScript } from '@/lib/web-bridge/injected-script';
 import { parseBridgeMessage, rejectScript, resolveScript } from '@/lib/web-bridge/messages';
 
+// 시작 화면은 처음 보이는 상영작 탭이 로드를 마치면 내린다 (_layout의 preventAutoHideAsync와 짝).
+// 지도 탭도 앱 시작과 함께 로드되고 대개 먼저 끝나서, 아무 탭이나 기준으로 삼으면 보이는 화면이 아직 비어 있다.
 let splashHidden = false;
 
 function hideSplashOnce() {
@@ -144,7 +146,7 @@ export function SiteWebView({ tab }: { tab: TabName }) {
         allowsBackForwardNavigationGestures
         allowsInlineMediaPlayback
         startInLoadingState
-        onLoadEnd={hideSplashOnce}
+        onLoadEnd={tab === 'index' ? hideSplashOnce : undefined}
         // 오프라인이면 다시 시도 화면, iOS가 웹뷰 프로세스를 죽이면 다시 불러온다
         renderError={() => <OfflineView onRetry={() => ref.current?.reload()} />}
         onContentProcessDidTerminate={() => ref.current?.reload()}
