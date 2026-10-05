@@ -32,7 +32,8 @@
         {
           "locationWhenInUsePermission": "가까운 극장을 찾고 거리를 보여 주려고 위치를 사용해요"
         }
-      ]
+      ],
+      "./plugins/with-scene-lifecycle"
     ],
     "experiments": {
       "typedRoutes": true,
