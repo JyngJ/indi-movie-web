@@ -1,5 +1,6 @@
 import type { CrawledShowtimeCandidate } from '@/types/admin'
 import { CrawlNotice, SOURCE_SITE_ERROR_PREFIX, detectSourceSiteError } from '@/lib/crawl/crawlNotice'
+import { toKstIsoDate } from '@/lib/date'
 import type { ParseContext } from './utils'
 import { buildCandidate, dedupeCandidates } from './utils'
 import { buildBoardSubjectSearchUrl, extractBoardImageUrls, findLatestBoardPostUrl, isBoardPostUrl } from './board'
@@ -85,16 +86,23 @@ async function ocrScheduleImages(images: OcrImage[], theaterName: string, pageTe
   }
 }
 
+/**
+ * 지난 회차를 뺀다 — 기준일은 KST. 예전엔 UTC 날짜(toISOString)라 KST 05:00 크롤이 전날 회차까지
+ * 남겨, 0건이 하루 늦게 잡히고 지난 회차가 후보로 쌓였다(2026-11-28 고양영상미디어센터).
+ */
+export function filterUpcomingOcrShowtimes<T extends Pick<OcrShowtime, 'movieTitle' | 'showDate' | 'showTime'>>(showtimes: readonly T[], now: Date): T[] {
+  const today = toKstIsoDate(now)
+  return showtimes.filter(st => st.showDate >= today && st.movieTitle?.trim() && /^\d{1,2}:\d{2}(?::\d{2})?$/.test(st.showTime))
+}
+
 function candidatesFromSchedule(
   context: ParseContext,
   schedule: Awaited<ReturnType<typeof ocrScheduleImages>>,
   bookingUrl: string,
   rawPrefix?: string,
 ) {
-  const today = new Date().toISOString().slice(0, 10)
   return dedupeCandidates(
-    schedule.showtimes
-      .filter(st => st.showDate >= today && st.movieTitle?.trim() && /^\d{1,2}:\d{2}(?::\d{2})?$/.test(st.showTime))
+    filterUpcomingOcrShowtimes(schedule.showtimes, new Date())
       .map(st => buildCandidate({
         context,
         movieTitle: st.movieTitle.trim(),
@@ -129,8 +137,14 @@ export async function crawlScreenshotOcr(context: ParseContext): Promise<Crawled
 
   const images: OcrImage[] = []
   let pageText = ''
+  // 단계별 소요 — 타임아웃이 어느 단계에서 나는지 RPi 로그로 본다(2026-11-30 고양 30초 초과)
+  const startedAt = Date.now()
+  const stages: string[] = []
+  const mark = (stage: string, since: number) => stages.push(`${stage} ${((Date.now() - since) / 1000).toFixed(1)}s`)
   try {
+    const gotoAt = Date.now()
     await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 })
+    mark('렌더', gotoAt)
     await page.waitForTimeout(2000)
 
     const imageUrls: string[] = await page.evaluate((minWidth: number) =>
@@ -139,6 +153,7 @@ export async function crawlScreenshotOcr(context: ParseContext): Promise<Crawled
         .map((img) => img.currentSrc || img.src),
     MIN_TIMETABLE_IMAGE_WIDTH)
 
+    const imagesAt = Date.now()
     for (const imageUrl of Array.from(new Set(imageUrls))) {
       // page.request는 페이지 세션 쿠키를 그대로 쓴다 (getImage.do처럼 세션을 타는 첨부 경로)
       const res = await page.request.get(imageUrl, { timeout: 15000 })
@@ -154,11 +169,15 @@ export async function crawlScreenshotOcr(context: ParseContext): Promise<Crawled
       const buf = await page.screenshot({ fullPage: true, type: 'png' })
       images.push({ base64: buf.toString('base64'), mediaType: 'image/png' })
     }
+    mark(`이미지 ${images.length}장`, imagesAt)
   } finally {
     await browser.close()
   }
 
+  const ocrAt = Date.now()
   const schedule = await ocrScheduleImages(images, theaterName, pageText || undefined)
+  mark('OCR', ocrAt)
+  console.log(`[screenshotOcr] ${theaterName} ${stages.join(' · ')} · 합계 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`)
   const imageUrls = images.map((image) => image.url).filter(Boolean).join(',')
   return candidatesFromSchedule(context, schedule, url, imageUrls || undefined)
 }
