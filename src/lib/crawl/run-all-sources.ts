@@ -3,6 +3,7 @@ import { crawlShowtimeCandidates } from '@/lib/admin/crawler'
 import { listAdminSources, saveCrawlRun } from '@/lib/admin/store'
 import { isCrawlNotice } from './crawlNotice'
 import { isManualParser } from './sourceHealth'
+import { sourceTimeoutMs } from './sourceTimeout'
 
 export interface RunAllResult {
   runs: CrawlRun[]
@@ -28,9 +29,8 @@ export async function runAllSources(
         inputKind: 'url',
         sourceUrl: source.listingUrl,
       })
-      // dtryx는 동시성 1(밴 방지) + 요청당 지터 지연으로 7일 × 영화수(≈350 요청)를 순차 호출하므로
-      // 한 소스에 수십 초가 걸린다. 90s로는 전 소스가 타임아웃으로 전멸했어서 넉넉히 잡는다.
-      const timeoutMs = source.parser === 'dtryxReservationApi' ? 300000 : 30000
+      // 파서별 한도와 근거는 sourceTimeout.ts (dtryx 300초 · OCR 120초 · 나머지 30초)
+      const timeoutMs = sourceTimeoutMs(source.parser)
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error(`소스 타임아웃 (${timeoutMs / 1000}s)`)), timeoutMs),
       )
