@@ -1,5 +1,7 @@
 import type { AdminEventSource, CrawledEventCandidate, EventType } from '@/types/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { toKstIsoDate } from '@/lib/date'
+import { inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
 
 export interface EventParseContext {
   source: AdminEventSource
@@ -82,24 +84,13 @@ async function fetchEventHtml(url: string): Promise<string> {
 // ── 날짜 파싱 헬퍼 ────────────────────────────────────────────────────────
 
 /**
- * "11/21", "3/5" 형태 → "2026-11-21" (올해/내년 추론)
+ * "11/21", "3/5" 형태 → "2026-11-21" (올해/내년 추론).
+ * 원문에 요일이 있으면 반드시 넘긴다 — 그 해의 실제 요일과 대조해 작년 글을 걸러낸다(inferMonthDayYear).
  */
-function parseKoreanSlashDate(monthDay: string): string | undefined {
+export function parseKoreanSlashDate(monthDay: string, weekday?: string, now = new Date()): string | undefined {
   const m = monthDay.match(/^(\d{1,2})\/(\d{1,2})$/)
   if (!m) return undefined
-  const month = parseInt(m[1], 10)
-  const day = parseInt(m[2], 10)
-  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined
-
-  const now = new Date()
-  let year = now.getFullYear()
-  const candidate = new Date(year, month - 1, day)
-  // 30일 이상 지난 날짜면 내년
-  const stale = new Date(now)
-  stale.setDate(now.getDate() - 30)
-  if (candidate < stale) year += 1
-
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return inferMonthDayYear(parseInt(m[1], 10), parseInt(m[2], 10), now, { weekday })
 }
 
 /**
@@ -126,7 +117,7 @@ export async function crawlDeosupEvents(
 
   // 패턴: 숲톡/씨네모어: &lt;영화제목&gt; MM/DD(요일) 오전|오후 H시 [M분]
   const entryRe =
-    /(숲톡|씨네모어)[:\s]+&lt;([^&]{2,60})&gt;[^0-9가-힣]{0,20}(\d{1,2}\/\d{1,2})\([월화수목금토일]\)\s*(오전|오후)\s*(\d{1,2})시(?:\s*(\d{1,2})분)?/
+    /(숲톡|씨네모어)[:\s]+&lt;([^&]{2,60})&gt;[^0-9가-힣]{0,20}(\d{1,2}\/\d{1,2})\(([월화수목금토일])\)\s*(오전|오후)\s*(\d{1,2})시(?:\s*(\d{1,2})분)?/
 
   // 카드(게시글) 단위로 분리 — idx는 자기 카드 안의 제목/날짜와만 짝지어야 한다.
   // 목록 페이지 전체에서 idx= 순서와 항목 순서를 별도로 뽑아 인덱스로 매칭하면, 패턴에
@@ -148,9 +139,10 @@ export async function crawlDeosupEvents(
     const match = entryRe.exec(cleanSegment)
     if (!match) continue
 
-    const [, rawType, movieTitle, dateStr, period, hourStr, minuteStr] = match
-    const eventDate = parseKoreanSlashDate(dateStr)
-    if (!eventDate) continue
+    const [, rawType, movieTitle, dateStr, weekday, period, hourStr, minuteStr] = match
+    // 요일을 대조한다 — 작년 글이 목록에 남아 있으면 작년 날짜가 나와 아래에서 지난 일정으로 빠진다
+    const eventDate = parseKoreanSlashDate(dateStr, weekday)
+    if (!eventDate || eventDate < toKstIsoDate(new Date())) continue
 
     const eventTime = parseKoreanTime(period, hourStr, minuteStr)
     const eventType: EventType = rawType === '씨네모어' ? 'talk' : 'gv'
@@ -560,13 +552,13 @@ export async function crawlLaikaCinemaEvents(
 
       // 일시 - MM/DD(요일) HH:MM
       const dtMatch = desc.match(
-        /일시\s*[-–]\s*(\d{1,2})\/(\d{1,2})\([월화수목금토일]\)\s*(\d{1,2}:\d{2})/,
+        /일시\s*[-–]\s*(\d{1,2})\/(\d{1,2})\(([월화수목금토일])\)\s*(\d{1,2}:\d{2})/,
       )
       if (!dtMatch) continue
 
-      const eventDate = parseKoreanSlashDate(`${dtMatch[1]}/${dtMatch[2]}`)
+      const eventDate = parseKoreanSlashDate(`${dtMatch[1]}/${dtMatch[2]}`, dtMatch[3])
       if (!eventDate || eventDate < today) continue
-      const eventTime = dtMatch[3].padStart(5, '0')
+      const eventTime = dtMatch[4].padStart(5, '0')
 
       // 참석 - 이름 역할, 이름 역할
       const guestsMatch = desc.match(/참석\s*[-–]\s*([^\n*]{5,200})/)

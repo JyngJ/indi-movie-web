@@ -46,6 +46,7 @@ import type { ParseContext, DtryxCinema } from './crawler/utils'
 import { crawlTinyticketEventManager } from './crawler/browser'
 import { crawlScreenshotOcr, crawlBoardImageOcr } from './crawler/ocr'
 import { crawlHdArtsCenter } from './crawler/hdArtsCenter'
+import { extractKoreanWeekday, inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
 import { crawlDonggumcBoard } from './crawler/donggumc'
 import { parseCineQMovieTable, toCineQPlayDate } from './crawler/cineq'
 import { parseDrfaCalendar } from './crawler/drfa'
@@ -1312,18 +1313,10 @@ function isMovielandEventProduct(movieTitle: string, content: string) {
 function parseMovielandDate(value: string | undefined) {
   const match = String(value ?? '').match(/(\d{1,2})\.(\d{1,2})/)
   if (!match) return undefined
-
-  const today = new Date()
-  const month = Number.parseInt(match[1], 10)
-  const day = Number.parseInt(match[2], 10)
-  let year = today.getFullYear()
-  const candidate = new Date(year, month - 1, day)
-  const staleThreshold = new Date(today)
-  staleThreshold.setDate(today.getDate() - 30)
-
-  if (candidate < staleThreshold) year += 1
-
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  // 라벨에 요일이 있으면 그 해의 실제 요일과 대조한다(inferMonthDayYear — 2026-12 더숲 작년 글 오수집)
+  return inferMonthDayYear(Number.parseInt(match[1], 10), Number.parseInt(match[2], 10), new Date(), {
+    weekday: extractKoreanWeekday(value),
+  })
 }
 
 function parseJsonLdEvents(content: string, context: ParseContext) {
