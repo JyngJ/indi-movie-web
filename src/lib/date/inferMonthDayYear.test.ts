@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractKoreanWeekday, inferMonthDayYear, koreanWeekdayOf } from './inferMonthDayYear'
+import { extractKoreanWeekday, inferMonthDayYear, koreanWeekdayOf, normalizeWeekday } from './inferMonthDayYear'
 
 // 2026-11-30 05:00 KST (크롤 시각)
 const now = new Date('2026-11-29T20:00:00Z')
@@ -45,5 +45,21 @@ describe('extractKoreanWeekday', () => {
     expect(extractKoreanWeekday('12/3(수) 오후 7시')).toBe('수')
     expect(extractKoreanWeekday('12.03 (목요일)')).toBe('목')
     expect(extractKoreanWeekday('12.03')).toBeUndefined()
+  })
+})
+
+describe('영어 요일 (서울아트시네마 "12.03.Thu")', () => {
+  it('영어 약어·전체 이름을 한국어 요일로 바꾼다', () => {
+    expect(normalizeWeekday('Thu')).toBe('목')
+    expect(normalizeWeekday('SUN')).toBe('일')
+    expect(normalizeWeekday('wednesday')).toBe('수')
+    expect(normalizeWeekday('수요일')).toBe('수')
+    expect(normalizeWeekday('Xyz')).toBeUndefined()
+  })
+
+  it('영어 요일로도 연도를 대조한다', () => {
+    expect(inferMonthDayYear(12, 3, now, { weekday: 'Thu' })).toBe('2026-12-03')
+    expect(inferMonthDayYear(12, 3, now, { weekday: 'Wed' })).toBe('2025-12-03')
+    expect(inferMonthDayYear(12, 3, now, { weekday: 'Mon' })).toBeUndefined()
   })
 })

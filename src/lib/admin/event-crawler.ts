@@ -322,7 +322,7 @@ export async function crawlIndispaceEvents(
     throw new Error('인디스페이스 포스트 URL을 찾지 못했습니다.')
   }
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
   const candidates: CrawledEventCandidate[] = []
 
   for (const postUrl of uniqueUrls) {
@@ -352,24 +352,20 @@ export async function crawlIndispaceEvents(
       const movieTitleMatch = rawTitle.match(/<([^>]{2,60})>/)
       const movieTitle = movieTitleMatch ? movieTitleMatch[1].trim() : rawTitle.trim()
 
-      // 일시: MM월 DD일(요일) 오전|오후 H시 [M분]
+      // 일시: MM월 DD일(요일) 오전|오후 H시 [M분] — 요일을 캡처해 연도 대조에 쓴다.
+      // 예전 정규식은 [^가-힣]로 요일 칸을 건너뛰려 했는데 "(수)"의 "수"가 한글이라 요일이 있으면 매치조차 안 됐다.
       const dateTimeMatch = desc.match(
-        /일시\s*:\s*(\d{1,2})월\s*(\d{1,2})일[^가-힣]{0,10}(오전|오후)\s*(\d{1,2})시(?:\s*(\d{1,2})분)?/,
+        /일시\s*:\s*(\d{1,2})월\s*(\d{1,2})일\s*(?:\(\s*([월화수목금토일])(?:요일)?\s*\))?[^가-힣]{0,10}(오전|오후)\s*(\d{1,2})시(?:\s*(\d{1,2})분)?/,
       )
       if (!dateTimeMatch) continue
 
       const month = String(parseInt(dateTimeMatch[1], 10)).padStart(2, '0')
       const day = String(parseInt(dateTimeMatch[2], 10)).padStart(2, '0')
-      const now = new Date()
-      let year = now.getFullYear()
-      const candidate = new Date(`${year}-${month}-${day}`)
-      const stale = new Date(now)
-      stale.setDate(now.getDate() - 30)
-      if (candidate < stale) year += 1
-      const eventDate = `${year}-${month}-${day}`
-      if (eventDate < today) continue
+      // 요일이 있으면 그 해의 실제 요일과 대조 — 작년 글이면 작년 날짜가 나와 아래에서 빠진다
+      const eventDate = inferMonthDayYear(parseInt(month, 10), parseInt(day, 10), new Date(), { weekday: dateTimeMatch[3] })
+      if (!eventDate || eventDate < today) continue
 
-      const eventTime = parseKoreanTime(dateTimeMatch[3], dateTimeMatch[4], dateTimeMatch[5])
+      const eventTime = parseKoreanTime(dateTimeMatch[4], dateTimeMatch[5], dateTimeMatch[6])
 
       // 참석: 이름 역할, 이름 역할
       const guestsMatch = desc.match(/참석\s*:\s*([^\n*]{5,150})/)
@@ -381,7 +377,7 @@ export async function crawlIndispaceEvents(
         buildEventCandidate({
           context,
           eventType: 'gv',
-          title: `인디토크: <${movieTitle}> ${month}/${day} ${dateTimeMatch[3]} ${dateTimeMatch[4]}시`,
+          title: `인디토크: <${movieTitle}> ${month}/${day} ${dateTimeMatch[4]} ${dateTimeMatch[5]}시`,
           movieTitle,
           eventDate,
           eventTime,
