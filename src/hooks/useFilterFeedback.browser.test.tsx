@@ -61,10 +61,17 @@ it.skipIf(process.env.RUN_BROWSER_TESTS !== '1')('필터 결과 안내는 최신
       await page.addStyleTag({ content: 'time,output{display:none}' })
       await page.screenshot({ path: process.env.FILTER_FEEDBACK_SCREENSHOT_DIR + '/filter-empty-mobile.png' })
     }
-    const toastBox = await page.locator('[role="status"][aria-live="polite"]').boundingBox()
-    expect(toastBox!.width).toBeGreaterThan(195)
-    expect(toastBox!.x).toBeGreaterThanOrEqual(16)
-    expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(374)
+    // OS별 글꼴 너비와 무관하게 최대폭에 닿는 문구로 패딩 포함 실제 너비를 검사한다.
+    const longMessage = '조건에 맞는 극장·상영 회차가 없어요. 지역과 상영 일정을 바꿔 보세요. '.repeat(3)
+    await page.evaluate(`window.update({signature:'long-result',failed:false,message:${JSON.stringify(longMessage)}})`)
+    const toast = page.locator('[role="status"][aria-live="polite"]')
+    await expect.poll(() => toast.textContent()).toBe(longMessage)
+    expect(await toast.evaluate((element) => (element as HTMLElement).offsetWidth)).toBe(358)
+    // 입장 애니메이션의 확대·축소가 아니라 최종 배치를 검사한다.
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    const toastBox = await toast.boundingBox()
+    expect(toastBox!.x).toBeCloseTo(16, 0)
+    expect(toastBox!.x + toastBox!.width).toBeCloseTo(374, 0)
     await page.evaluate(`window.empty([])`)
     await page.locator('[data-rc="filter-chip-movie"]:not([data-empty-result])').waitFor()
   } finally { await browser.close() }

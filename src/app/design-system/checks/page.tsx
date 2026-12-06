@@ -43,7 +43,7 @@ const FEEDBACK: Record<string, string> = {
 /** 파일별로 무엇을 지키는지. package.json 스크립트에 새 파일이 생겼는데 여기 없으면 "설명 없음"으로 드러난다. */
 const CONTRACTS: Record<string, { guard: string; why: string }> = {
   'src/hooks/useFilterFeedback.browser.test.tsx': {
-    guard: '필터 변경 뒤 최신 조회가 끝나면 한 번만 결과를 알리고, 조회 실패를 빈 결과로 안내하지 않으며 한국의 새해 자정에 날짜를 갱신하는지 확인해요',
+    guard: '필터 변경 뒤 최신 조회가 끝나면 한 번만 결과를 알리고, 조회 실패를 빈 결과로 안내하지 않으며 한국의 새해 자정에 날짜를 갱신하는지, 긴 토스트가 좌우여백 안에 들어오는지 확인해요',
     why: '불러오는 중에 상영이 없다고 알리거나, 새로고침마다 같은 안내를 반복하는 일을 막아요',
   },
   'src/components/domain/FilterBar.browser.test.tsx': {
