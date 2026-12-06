@@ -30,7 +30,7 @@ async function bundle(pageFixture: boolean) {
         if (args.importer.endsWith('FilmsClient.tsx') && args.path.includes('/components/') && !/(CurationSectionRow|FestivalShortcutRow)$/.test(args.path)) return { path: args.path, namespace: 'sections' }
       })
       builder.onLoad({ filter: /.*/, namespace: 'sections' }, args => {
-        if (args.path.endsWith('/primitives')) return { resolveDir: process.cwd(), loader: 'tsx', contents: `export { Tabs } from '@/components/primitives/Tabs';export const SectionHeader=({title})=><h2>{title}</h2>;export const MovieCardSkeleton=()=> <div style={{height:180}}>준비 중</div>;export const FabRound=()=>null;export const Icon=()=>null;export const Divider=()=>null;export const LoadingStatus=({message})=><div role="status">{message}</div>;` }
+        if (args.path.endsWith('/primitives')) return { resolveDir: process.cwd(), loader: 'tsx', contents: `export { Tabs } from '@/components/primitives/Tabs';export { Toast } from '@/components/primitives/Toast';export const SectionHeader=({title})=><h2>{title}</h2>;export const MovieCardSkeleton=()=> <div style={{height:180}}>준비 중</div>;export const FabRound=()=>null;export const Icon=()=>null;export const Divider=()=>null;export const LoadingStatus=({message})=><div role="status">{message}</div>;` }
         const name = args.path.split('/').pop()!
         const names: Record<string, string> = { GlobalNav: 'GLOBAL_NAV_DESKTOP_WIDTH', RouteProgressBar: 'navStart', HintBubble: 'HintBubble', FilterChip: 'FilterChip' }
         const symbol = names[name] ?? name
@@ -134,6 +134,13 @@ it.skipIf(process.env.RUN_BROWSER_TESTS !== '1').each([390, 1280])('폭 %ipx에�
     expect(await page.evaluate('window.destination')).toBe('/festival/fest')
     expect(await page.evaluate('window.progressStarted')).toBe(true)
     expect(await festivalPill.getAttribute('aria-busy')).toBe('true')
+    // 지역 변경은 조회가 끝난 결과만 알린다. 빈 결과와 전국 복귀의 편수를 확인한다.
+    await page.evaluate(`window.refreshing=false;window.activeIds=[];window.pending=['active'];window.dispatchEvent(new CustomEvent('region-filter-change',{detail:{id:'서울',auto:false}}));window.draw()`)
+    expect(await page.locator('[aria-live="polite"]').count()).toBe(0)
+    await page.evaluate('window.pending=[];window.draw()')
+    await page.getByText('서울에서 상영 중인 영화가 없어요. 다른 지역을 선택해 보세요', { exact: true }).waitFor()
+    await page.evaluate(`window.activeIds=window.movies.map(m=>m.id);window.dispatchEvent(new CustomEvent('region-filter-change',{detail:{id:null,auto:false}}));window.draw()`)
+    await page.getByText('전국 영화 10편을 표시했어요', { exact: true }).waitFor()
     expect(errors).toEqual([])
   } finally { await browser.close() }
 }, 30000)

@@ -52,6 +52,7 @@ export function Toast({ message, trigger = 0, visible, duration = 1600 }: ToastP
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
         /* 두 줄까지 접힌다 — 좁은 화면에서 한 줄로 버티면 문장이 화면 밖으로 나간다.
            (지역 안내처럼 40자쯤 되는 문장이 들어온다) */
+        width: 'max-content',
         maxWidth: 'min(520px, calc(100vw - 32px))',
         textAlign: 'center',
         lineHeight: 1.4,

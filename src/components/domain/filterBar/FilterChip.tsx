@@ -2,6 +2,7 @@ import { Icon } from '@/components/primitives'
 
 /* -- FilterChip --------------------------------------------------- */
 interface FilterChipProps {
+  emptyResult?: boolean
   label: string
   value?: string
   open?: boolean
@@ -17,7 +18,7 @@ interface FilterChipProps {
   tone?: 'default' | 'favorite'
 }
 
-export function FilterChip({ label, value, open, selected, hasDropdown, onClick, onClear, chipRef, separator = '·', rc, tone = 'default' }: FilterChipProps) {
+export function FilterChip({ label, value, open, selected, hasDropdown, onClick, onClear, chipRef, separator = '·', rc, tone = 'default', emptyResult = false }: FilterChipProps) {
   /* 2.0/FilterPill 상태 — 색은 전부 --filter-chip-* 토큰. 호버 색까지 상태별로 토큰이 갖는다 */
   let bg = 'var(--filter-chip-bg)'
   let bgHover = 'var(--filter-chip-bg-hover)'
@@ -40,9 +41,21 @@ export function FilterChip({ label, value, open, selected, hasDropdown, onClick,
     if (onClear) pr = '6px'
   }
 
+  if (emptyResult && selected) {
+    bg = 'var(--color-error-tint)'
+    bgHover = 'var(--color-error-300)'
+    border = '1px solid var(--color-error-mid)'
+    fg = 'var(--color-error)'
+  }
+  const noResults = emptyResult && selected
+  const recoveryLabel = noResults ? `${label}${value ? ` · ${value}` : ''} — 이 필터를 해제하면 상영을 볼 수 있어요` : undefined
+
   return (
     <button className="filter-chip"
       ref={chipRef}
+      data-empty-result={noResults || undefined}
+      aria-label={recoveryLabel}
+      title={recoveryLabel}
       data-rc={rc ? `filter-chip-${rc}` : undefined}
       onClick={onClick}
       style={{
@@ -55,19 +68,20 @@ export function FilterChip({ label, value, open, selected, hasDropdown, onClick,
         gap: 4, minHeight: 'unset',
       }}
     >
+      {noResults && <Icon name="circle-alert" size="sm" color="var(--color-error)" />}
       {selected && value ? (
         <>
-          <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--color-text-sub)' }}>
+          <span style={{ fontSize: 'var(--text-meta)', fontWeight: 400, color: noResults ? fg : 'var(--color-text-sub)' }}>
             {label}
           </span>
-          <span style={{ fontSize: 13, color: 'var(--color-text-sub)' }}>&nbsp;{separator}&nbsp;</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--filter-chip-value)' }}>
+          <span style={{ fontSize: 'var(--text-meta)', color: noResults ? fg : 'var(--color-text-sub)' }}>&nbsp;{separator}&nbsp;</span>
+          <span style={{ fontSize: 'var(--text-meta)', fontWeight: 600, color: noResults ? fg : 'var(--filter-chip-value)' }}>
             {value}
           </span>
         </>
       ) : (
         <span style={{
-          fontSize: 13,
+          fontSize: 'var(--text-meta)',
           fontWeight: 'var(--filter-chip-label-weight)' as unknown as number,
           color: fg,
           display: 'inline-flex', alignItems: 'center', gap: 4,

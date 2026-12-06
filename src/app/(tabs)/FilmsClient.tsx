@@ -4,7 +4,7 @@ import { FeedAd } from '@/components/analytics/FeedAd'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { SectionHeader, FabRound, Icon, Divider, LoadingStatus, Tabs } from '@/components/primitives'
+import { SectionHeader, FabRound, Icon, Divider, LoadingStatus, Tabs, Toast } from '@/components/primitives'
 import { AllMoviesGrid, ALL_MOVIES_GRID_ANCHOR_ID } from '@/components/domain/AllMoviesGrid'
 import { navStart } from '@/components/domain/RouteProgressBar'
 import { AnniversarySection } from '@/components/domain/AnniversarySection'
@@ -29,6 +29,7 @@ import { GLOBAL_NAV_DESKTOP_WIDTH } from '@/components/navigation/GlobalNav'
 import { useIsDesktopLayout } from '@/hooks/useIsDesktopLayout'
 import { useCurationData } from '@/hooks/useCurationData'
 import { useLocationPermission } from '@/hooks/useLocationPermission'
+import { useFilterFeedback } from '@/hooks/useFilterFeedback'
 import { useCurrentLocationRegion } from '@/hooks/useCurrentLocationRegion'
 import { getFilmsTabCurationSections, ROTATING_SECTION_GROUP, SECTION_GROUP } from '@/lib/curation/filmsTabLists'
 import { pickRotatingThemes } from '@/lib/curation/themeRotation'
@@ -340,10 +341,10 @@ export default function FilmsPage({ showFeedAd = false }: { showFeedAd?: boolean
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [dropdownOpen])
 
-  const { data: movies = [], isLoading: moviesLoading } = useMovies()
+  const { data: movies = [], isLoading: moviesLoading, isError: moviesFailed } = useMovies()
   const { data: theaters = [], isLoading: theatersLoading } = useTheaters()
   const { data: curationLists = [], isLoading: curationListsLoading } = useCurationLists()
-  const { data: activeMovieIds = [], isLoading: activeMoviesLoading } = useActiveMovieIdsByRegion(selectedRegion)
+  const { data: activeMovieIds = [], isLoading: activeMoviesLoading, isFetching: activeMoviesFetching, isError: activeMoviesFailed } = useActiveMovieIdsByRegion(selectedRegion)
   const { data: movieTheaterPairs = [], isLoading: movieTheaterPairsLoading } = useActiveMovieTheaterPairs(selectedRegion)
   const { data: filmRankingRow } = useFilmRankings()
   const { data: clickRankings, isLoading: clickRankingsLoading } = useClickRankings()
@@ -548,6 +549,16 @@ export default function FilmsPage({ showFeedAd = false }: { showFeedAd?: boolean
      "128편"이라고 써 놓고 다른 수가 뜨는 일이 없다 */
   const gridMovies = movies.filter((m) => activeMovieIdSet.has(m.id))
   const gridLoading = !mounted || moviesLoading || activeMoviesLoading || movieTheaterPairsLoading
+  const regionToast = useFilterFeedback({
+    signature: selectedRegion ?? 'all-regions',
+    ready: !gridLoading && !activeMoviesFetching,
+    failed: moviesFailed || activeMoviesFailed,
+    message: gridMovies.length > 0
+      ? `${selectedRegion ? `${selectedRegion} 지역 필터를 적용해` : '전국'} 영화 ${gridMovies.length}편을 표시했어요`
+      : selectedRegion
+        ? `${selectedRegion}에서 상영 중인 영화가 없어요. 다른 지역을 선택해 보세요`
+        : '상영 중인 영화가 없어요. 잠시 후 다시 확인해 주세요',
+  })
   const showViewTabs = !gridLoading && gridMovies.length > SMALL_FILMS_LIST_LIMIT
   const showAll = showViewTabs && filmsView === 'all'
 
@@ -632,6 +643,7 @@ export default function FilmsPage({ showFeedAd = false }: { showFeedAd?: boolean
 
   return (
     <ExpandAllContext.Provider value={gridForced}>
+    {regionToast.trigger > 0 && <Toast message={regionToast.message} trigger={regionToast.trigger} duration={2600} />}
     <div
       style={{
         minHeight: '100dvh',

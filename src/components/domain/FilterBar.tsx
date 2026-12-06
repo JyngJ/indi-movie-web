@@ -1,5 +1,7 @@
 'use client'
 
+import type { MapFilterKey } from '@/lib/map/filterFeedback'
+
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
@@ -38,6 +40,8 @@ export interface FilterState {
 
 /* -- FilterBar ---------------------------------------------------- */
 export interface FilterBarProps {
+  /** 이 조건만 해제하면 상영 결과가 돌아오는 필터 */
+  emptyFilters?: readonly MapFilterKey[]
   onChange?: (state: FilterState) => void
   /** 사용자가 칩을 직접 조작했을 때만 호출 — 초기 mount sync에는 호출 안 됨 */
   onChipChange?: (state: FilterState) => void
@@ -68,6 +72,7 @@ export function FilterBar({
   desktop = false,
   turnOnFavoritesSignal,
   holdRegionHint = false,
+  emptyFilters = [],
 }: FilterBarProps) {
   const [dateId, setDateId] = useState<DateId>('this-week')
   const [customStart, setCustomStart] = useState<Date | null>(null)
@@ -368,6 +373,7 @@ export function FilterBar({
           <FilterChip
             label="영화"
             rc="movie"
+            emptyResult={emptyFilters.includes('movie')}
             value={movieFilter.title.length > 10 ? movieFilter.title.slice(0, 10) + '…' : movieFilter.title}
             selected
             onClick={() => onMovieChipClick?.()}
@@ -378,6 +384,7 @@ export function FilterBar({
           <FilterChip
             label="감독"
             rc="director"
+            emptyResult={emptyFilters.includes('director')}
             value={directorFilter.name.length > 10 ? directorFilter.name.slice(0, 10) + '…' : directorFilter.name}
             selected
             onClick={() => onDirectorChipClick?.()}
@@ -388,6 +395,7 @@ export function FilterBar({
         <FilterChip
           label="검색 지역"
           rc="region"
+            emptyResult={emptyFilters.includes('region')}
           value={regionId ?? undefined}
           open={openPanel === 'region'}
           selected={!!regionId}
@@ -399,6 +407,7 @@ export function FilterBar({
         <FilterChip
           label="상영 일정"
           rc="date"
+            emptyResult={emptyFilters.includes('date')}
           value={dateLabel}
           open={isDateOpen}
           selected={!!dateId}
@@ -410,6 +419,7 @@ export function FilterBar({
         <FilterChip
           label="장르"
           rc="genre"
+            emptyResult={emptyFilters.includes('genre')}
           value={genreLabel}
           open={openPanel === 'genre'}
           selected={genres.length > 0}
@@ -422,6 +432,7 @@ export function FilterBar({
           <FilterChip
             label="국가"
             rc="nation"
+            emptyResult={emptyFilters.includes('nation')}
             value={nationLabel}
             open={openPanel === 'nation'}
             selected={nations.length > 0}
@@ -434,6 +445,7 @@ export function FilterBar({
         <FilterChip
           label="예매 가능"
           rc="bookable"
+            emptyResult={emptyFilters.includes('bookable')}
           selected={bookable}
           onClick={() => { setBookable(b => !b); chip({ bookable: !bookable }) }}
         />
@@ -443,6 +455,7 @@ export function FilterBar({
             label="관심"
             tone="favorite"
             rc="favorites"
+            emptyResult={emptyFilters.includes('favorites')}
             selected={favorites}
             onClick={() => { setFavorites(b => !b); chip({ favorites: !favorites }) }}
           />

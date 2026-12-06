@@ -34,7 +34,9 @@ import { LRUCache } from '@/lib/lruCache'
 import type { Movie, Station, Theater } from '@/types/api'
 import type { TheaterEvent } from '@/types/admin'
 import { SEOUL_GU, SEOUL_DONG } from '@/data/seoul-areas'
-import { normalizeGenre } from '@/lib/genres'
+import { buildMapFilterFeedback, mapMovieFilterFailures, type MapMovieCriteria } from '@/lib/map/filterFeedback'
+import { useFilterFeedback } from '@/hooks/useFilterFeedback'
+import { useKstDate } from '@/hooks/useKstDate'
 import { getRegionFromCity, REGION_BOUNDS } from '@/lib/regions'
 import { buildRegionNotice } from '@/lib/map/regionNotice'
 import { getStoredRegion, setStoredRegion, subscribeStoredRegion } from '@/lib/regionStorage'
@@ -91,8 +93,8 @@ const KOREA_MAP_BOUNDS: L.LatLngBoundsExpression = [
 /** 데스크톱 좌측 상시 도크 폭 — 검색 패널과 같은 폭(440 * 0.8) */
 const DESKTOP_DOCK_WIDTH = 440  /* 2.0: 시간표 3열(104×3+gap)+거터 24 근거 — 지도앱 관례(408~440) 상한 */
 
-function dateRangeForFilter(filter: FilterState) {
-  const today = startOfLocalDay(new Date())
+function dateRangeForFilter(filter: FilterState, todayIso: string) {
+  const today = new Date(`${todayIso}T00:00:00`)
   switch (filter.dateId) {
     case 'today':
       return { start: today, end: today }
@@ -1071,7 +1073,7 @@ export default function MapView() {
   const isDark = false  /* 2.0: 다크 폐지 — 배선(핀·타일·지하철)은 넓어 상수 고정, 제거는 지도 리팩토링 때 */
   const isDesktopLayout = useIsDesktopLayout()
   const { isFavorite, favorites, signedIn: favoritesSignedIn } = useFavorites()
-  const { data: theaters = EMPTY_THEATERS, isLoading: theatersLoading } = useTheaters()
+  const { data: theaters = EMPTY_THEATERS, isLoading: theatersLoading, isError: theatersFailed } = useTheaters()
   const { data: stations = EMPTY_STATIONS, isLoading: stationsLoading } = useStations()
   const { data: movies = EMPTY_MOVIES, isLoading: moviesLoading } = useMovies()
   /* 검색은 위 목록을 클라이언트에서 거르는 구조라, 아직 안 받아왔으면 결과가 0건이다.
@@ -1117,10 +1119,11 @@ export default function MapView() {
   const [panelExiting, setPanelExiting] = useState(false)
   const [displayedPanel, setDisplayedPanel] = useState<DesktopPanelState | null>(null)
   const panelExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const selectedDateRange = useMemo(() => dateRangeForFilter(filters), [filters])
+  const todayIso = useKstDate()
+  const selectedDateRange = useMemo(() => dateRangeForFilter(filters, todayIso), [filters, todayIso])
   const mapShowtimeStart = formatDateParam(selectedDateRange.start)
   const mapShowtimeEnd = formatDateParam(selectedDateRange.end)
-  const { data: mapShowtimes = EMPTY_MAP_SHOWTIMES, isLoading: mapShowtimesLoading } = useMapShowtimes(mapShowtimeStart, mapShowtimeEnd)
+  const { data: mapShowtimes = EMPTY_MAP_SHOWTIMES, isLoading: mapShowtimesLoading, isFetching: mapShowtimesFetching, isError: mapShowtimesFailed } = useMapShowtimes(mapShowtimeStart, mapShowtimeEnd)
   const mapRef = useRef<LeafletMap | null>(null)
   useEffect(() => () => cancelSpringAnimation(), [])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -1614,6 +1617,15 @@ export default function MapView() {
       .map(r => r.area)
   }, [searchQuery, derivedAreas])
 
+  const movieCriteria = useMemo<MapMovieCriteria>(() => ({
+    movieId: movieFilter?.id ?? null,
+    directorName: directorFilter?.name ?? null,
+    genres: filters.genres,
+    nations: filters.nations,
+    bookable: filters.bookable,
+    favorites: filters.favorites,
+  }), [movieFilter, directorFilter, filters.genres, filters.nations, filters.bookable, filters.favorites])
+
   const theaterPosterMovies = useMemo(() => {
     const byTheater = new Map<string, Map<string, TheaterPosterMovie>>()
     // 호버 시간표: 선택 날짜 범위 첫날 기준
@@ -1634,17 +1646,6 @@ export default function MapView() {
         current.showtimeCount += 1
         if (hasSeats) current.hasAvailableSeats = true
       } else {
-        const matchesMovieFilter = !movieFilter || showtime.movieId === movieFilter.id
-        const matchesDirectorFilter = !directorFilter || showtime.movie.director.includes(directorFilter.name)
-        const matchesGenre = filters.genres.length === 0 || showtime.movie.genre.some(g => {
-          const normalized = normalizeGenre(g)
-          return normalized !== null && filters.genres.includes(normalized)
-        })
-        const matchesNation = (() => {
-          if (filters.nations.length === 0) return true
-          const ns = showtime.movie.nation?.split(/[,，/·]+/).map(s => s.trim()).filter(Boolean) ?? []
-          return ns.some(n => filters.nations.includes(n))
-        })()
         theaterMovies.set(showtime.movieId, {
           id: showtime.movie.id,
           title: showtime.movie.title,
@@ -1654,7 +1655,7 @@ export default function MapView() {
           director: showtime.movie.director,
           showtimeCount: 1,
           hasAvailableSeats: hasSeats,
-          matchesFilter: matchesMovieFilter && matchesDirectorFilter && matchesGenre && matchesNation,
+          matchesFilter: true,
         })
       }
 
@@ -1674,8 +1675,8 @@ export default function MapView() {
     const result = new Map<string, TheaterPosterMovie[]>()
     for (const [theaterId, movieMap] of byTheater) {
       for (const movie of movieMap.values()) {
-        if (filters.bookable && !movie.hasAvailableSeats) movie.matchesFilter = false
-        if (filters.favorites && !isFavorite('theater', theaterId) && !isFavorite('movie', movie.id)) movie.matchesFilter = false
+        movie.matchesFilter = mapMovieFilterFailures(movie, movieCriteria,
+          isFavorite('theater', theaterId) || isFavorite('movie', movie.id)).length === 0
         const times = todayShowtimes.get(theaterId)?.get(movie.id)
         if (times?.length) movie.showtimesToday = times
       }
@@ -1687,7 +1688,7 @@ export default function MapView() {
       )
     }
     return result
-  }, [directorFilter, filters.bookable, filters.favorites, isFavorite, filters.genres, filters.nations, movieFilter, mapShowtimes, mapShowtimeStart])
+  }, [movieCriteria, isFavorite, mapShowtimes, mapShowtimeStart])
 
   // 단일 영화 필터 시 핀에 노출할 극장별 날짜별 상영시간표 (최대 4일)
   const singleMovieSchedule = useMemo(() => {
@@ -1794,31 +1795,11 @@ export default function MapView() {
       .filter((i): i is CurationItem => !!i)
   }, [favoritesSignedIn, favorites, theaters, theaterPosterMovies, movieById])
 
-  /** 관심 필터를 켰을 때 지도에 남는 극장 수 — 토스트로 결과를 먼저 알려준다 */
-  const favoriteTheaterCount = useMemo(() => {
-    if (!favoritesSignedIn) return 0
-    let count = 0
-    for (const theater of theaters) {
-      const hit = isFavorite('theater', theater.id)
-        || (theaterPosterMovies.get(theater.id) ?? []).some((pm) => isFavorite('movie', pm.id))
-      if (hit) count++
-    }
-    return count
-  }, [favoritesSignedIn, theaters, theaterPosterMovies, isFavorite])
-
-  /** 관심 섹션 '모두보기' — 지도 관심 필터를 켠다 (페이지 이동 없이 현재 지도에서 좁히기).
-   *  필터가 켜지면 지도만 조용히 좁아져서 무엇이 일어났는지 안 보인다 — 결과를 토스트로 말해 준다 */
+  /** 관심 섹션도 일반 칩과 같은 결과 안내를 사용한다. */
   const [favoritesFilterSignal, setFavoritesFilterSignal] = useState(0)
   const handleShowAllFavorites = useCallback(() => {
     setFavoritesFilterSignal((n) => n + 1)
-    if (mapDataLoading) return
-    setFilterToastMessage(
-      favoriteTheaterCount > 0
-        ? `관심 극장·영화가 있는 극장 ${favoriteTheaterCount}곳만 보여드려요`
-        : '지금 상영 중인 관심 극장·영화가 없어요',
-    )
-    setFilterToastTrigger((n) => n + 1)
-  }, [favoriteTheaterCount, mapDataLoading])
+  }, [])
 
   const rankingCurationItems = useMemo<CurationItem[]>(() => {
     const screening = new Set<string>()
@@ -1844,14 +1825,6 @@ export default function MapView() {
   }, [clickRankings, theaters, theaterPosterMovies, movieById])
 
   const filtersActive = filters.bookable || filters.genres.length > 0 || filters.nations.length > 0 || !!movieFilter || !!directorFilter || filters.favorites
-  const filterResultCount = useMemo(() => {
-    if (!filtersActive) return theaters.length
-    let count = 0
-    for (const theater of theaters) {
-      if ((theaterPosterMovies.get(theater.id) ?? []).some((movie) => movie.matchesFilter)) count += 1
-    }
-    return count
-  }, [filtersActive, theaterPosterMovies, theaters])
 
   /* 영화 필터가 걸렸을 때, 그 영화 상영관이 현재 지역 안/밖에 각각 몇 곳인지.
      지도는 지역 bounds 안에 머무르므로 지역 밖 상영관은 화면에 안 들어온다 — 숫자로 알린다.
@@ -1878,9 +1851,7 @@ export default function MapView() {
     return { inRegion, inRegionShowtimes, outRegion, regionCount: outByRegion.size }
   }, [movieFilter, theaters, theaterPosterMovies, filters.regionId])
 
-  /* 무엇을 어떤 그릇으로 알릴지는 buildRegionNotice가 정한다 — 결과 요약은 토스트,
-     이 지역에 상영이 없다는 사실은 행동이 붙은 카드. 숫자는 현재 지역 기준으로,
-     지도에 실제로 보이는 것과 같아야 한다. */
+  /* 영화가 다른 지역에서 상영 중이면 기존 지역 안내를 통합 결과 토스트에 사용한다. */
   const regionNotice = useMemo(() => {
     if (!movieFilter || mapDataLoading) return null
     return buildRegionNotice({
@@ -1890,6 +1861,28 @@ export default function MapView() {
       split: movieRegionSplit,
     })
   }, [movieFilter, filters.regionId, movieRegionSplit, mapDataLoading])
+
+  const filterFeedback = useMemo(() => buildMapFilterFeedback({
+    theaters, posters: theaterPosterMovies, criteria: movieCriteria,
+    regionId: filters.regionId, isFavorite,
+  }), [theaters, theaterPosterMovies, movieCriteria, filters.regionId, isFavorite])
+  const filterResultCount = filterFeedback.theaterCount
+  const filterFeedbackReady = !mapDataLoading && !mapShowtimesFetching
+  const filterFeedbackFailed = theatersFailed || mapShowtimesFailed
+  const emptyFilters = filterFeedbackReady && !filterFeedbackFailed ? filterFeedback.emptyFilters : []
+  const filterSignature = JSON.stringify({
+    ...movieCriteria, genres: [...movieCriteria.genres].sort(), nations: [...movieCriteria.nations].sort(),
+    regionId: filters.regionId, dateId: filters.dateId, from: mapShowtimeStart, to: mapShowtimeEnd,
+  })
+  const resultToast = useFilterFeedback({
+    signature: filterSignature, ready: filterFeedbackReady, failed: filterFeedbackFailed,
+    message: regionNotice?.kind === 'empty' ? regionNotice.message : filterFeedback.message,
+  })
+  useEffect(() => {
+    if (!resultToast.trigger) return
+    setFilterToastMessage(resultToast.message)
+    setFilterToastTrigger((n) => n + 1)
+  }, [resultToast])
 
   /* 지역 안내는 필터 결과 토스트와 같은 자리에서 한 번만 말한다 — 조합이 바뀔 때만 다시.
      지역 밖 상영이 있다는 안내도 같은 토스트다. 빠져나갈 길은 지역 필터 칩이 맡는다. */
@@ -1902,8 +1895,6 @@ export default function MapView() {
     const signature = `${regionNotice.key}:${regionNotice.message}`
     if (lastRegionToastRef.current === signature) return
     lastRegionToastRef.current = signature
-    setFilterToastMessage(regionNotice.message)
-    setFilterToastTrigger((n) => n + 1)
     trackEvent('map region notice shown', {
       kind: regionNotice.kind,
       movie_filter_id: movieFilter?.id,
@@ -1917,7 +1908,10 @@ export default function MapView() {
   }, [regionNotice])
 
   useEffect(() => {
+    if (!filterFeedbackReady || filterFeedbackFailed) return
     const signature = JSON.stringify({
+      regionId: filters.regionId,
+      favorites: filters.favorites,
       dateId: filters.dateId,
       customStart: filters.customStart ? formatDateParam(filters.customStart) : null,
       customEnd: filters.customEnd ? formatDateParam(filters.customEnd) : null,
@@ -1944,6 +1938,7 @@ export default function MapView() {
       nations: filters.nations,
       nations_count: filters.nations.length,
       bookable: filters.bookable,
+      favorites: filters.favorites,
       movie_filter_id: movieFilter?.id,
       movie_filter_title: movieFilter?.title,
       director_filter_name: directorFilter?.name,
@@ -1957,7 +1952,7 @@ export default function MapView() {
       out_region_count: movieRegionSplit?.outRegion ?? null,
       hidden_by_region: !!filters.regionId && (movieRegionSplit?.outRegion ?? 0) > 0,
     })
-  }, [directorFilter, filterResultCount, filters.bookable, filters.customEnd, filters.customStart, filters.dateId, filters.genres, filters.nations, filters.regionId, movieFilter, movieRegionSplit])
+  }, [directorFilter, filterResultCount, filterFeedbackReady, filterFeedbackFailed, filters.bookable, filters.favorites, filters.customEnd, filters.customStart, filters.dateId, filters.genres, filters.nations, filters.regionId, movieFilter, movieRegionSplit])
 
   // 상영일정·예매가능 제외한 검색 필터가 활성화 됐을 때 — 해당 극장은 클러스터링 제외
   const searchMatchedTheaterIds = useMemo(() => {
@@ -2656,14 +2651,6 @@ export default function MapView() {
          고른 지역이 말없이 바뀌는 게 문제였다. 지역은 그대로 두고 buildRegionNotice가
          "이 지역엔 없고 다른 N개 지역에 있다"를 알린다 — 지역을 푸는 판단은 사용자가
          지역 필터 칩에서 한다. */
-      const region = filters.regionId
-      if (title) {
-        setFilterToastMessage(
-          region ? `${region}에서 「${title}」 상영 극장만 표시했어요`
-            : `「${title}」 상영 극장만 지도에 표시했어요`,
-        )
-        setFilterToastTrigger((n) => n + 1)
-      }
     } else {
       openDesktopPanel({ type: 'director', name: mapFocus.name })
     }
@@ -3587,6 +3574,7 @@ export default function MapView() {
             desktop={isDesktopLayout}
             holdRegionHint={pinHint.state !== 'done'}
             onChange={setFilters}
+            emptyFilters={emptyFilters}
             onChipChange={flyToFilter}
             turnOnFavoritesSignal={favoritesFilterSignal}
             nationOptions={nationOptions}
