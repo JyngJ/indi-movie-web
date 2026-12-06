@@ -54,7 +54,7 @@ import { parseMoonhwainTimeTableDates, parseMoonhwainTimeTableDay } from './craw
 import { hasMoonhwainSessions, parseMoonhwainReservationDates, parseMoonhwainReservationDay } from './crawler/moonhwainReservation'
 import { scanDtryxDates } from './crawler/dtryxScan'
 import { CrawlNotice, NO_OPEN_SESSIONS_PREFIX } from '@/lib/crawl/crawlNotice'
-import { toKstIsoDate } from '@/lib/date'
+import { inferCalendarDate, toKstIsoDate } from '@/lib/date'
 
 interface DtryxMovie {
   MovieCd: string
@@ -1613,7 +1613,7 @@ async function crawlKofaCinematheque(context: ParseContext): Promise<CrawledShow
   const html = await res.text()
 
   const now = new Date()
-  const today = now.toISOString().slice(0, 10)
+  const today = toKstIsoDate(now)
   const candidates: CrawledShowtimeCandidate[] = []
 
   // Parse month blocks
@@ -1621,17 +1621,14 @@ async function crawlKofaCinematheque(context: ParseContext): Promise<CrawledShow
     const monthMatch = calBlock.match(/<dt class="txt-month">(\d{1,2})월<\/dt>/)
     if (!monthMatch) continue
     const month = parseInt(monthMatch[1], 10)
-    // Roll over to next year if page shows a month far behind current month
-    const nowMonth = now.getMonth() + 1
-    const year = month < nowMonth - 6 ? now.getFullYear() + 1 : now.getFullYear()
 
     // Parse day blocks within this month
     for (const dayBlock of calBlock.split('<dl class="list-day-1">').slice(1)) {
       const dayMatch = dayBlock.match(/<dt class="txt-day">(\d{1,2})\.\S+<\/dt>/)
       if (!dayMatch) continue
       const day = parseInt(dayMatch[1], 10)
-      const showDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-      if (showDate < today) continue
+      const showDate = inferCalendarDate(month, day, now)
+      if (!showDate || showDate < today) continue
 
       // Parse detail blocks (individual screenings)
       for (const detailBlock of dayBlock.split('<ul class="list-detail-1">').slice(1)) {

@@ -1,3 +1,4 @@
+import { toKstIsoDate } from '@/lib/date'
 import type {
   AdminTheaterSource,
   CrawledShowtimeCandidate,
@@ -424,7 +425,7 @@ export function normalizeWhitespace(value: string) {
 }
 
 export function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10)
+  return toKstIsoDate(new Date())
 }
 
 export function toInt(value: string | number | undefined, fallback: number) {

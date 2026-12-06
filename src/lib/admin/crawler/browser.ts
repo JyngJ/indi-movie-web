@@ -1,3 +1,5 @@
+import { toKstIsoDate } from '@/lib/date'
+import { inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
 import type { CrawledShowtimeCandidate } from '@/types/admin'
 import type { ParseContext } from './utils'
 import { buildCandidate, crawlerHeaders, dedupeCandidates, DEFAULT_SEAT_TOTAL, withRetry } from './utils'
@@ -21,13 +23,14 @@ interface TinyTicketRow {
 //   ...
 //   <button>...radio_button_checked</span>TITLE schedule HH:MM-HH:MM (잔여N/M) VENUE</button>
 //   ...
-function parseTinyTicketHtml(html: string, year: number): TinyTicketRow[] {
+function parseTinyTicketHtml(html: string, now: Date): TinyTicketRow[] {
   const rows: TinyTicketRow[] = []
 
   for (const part of html.split('<div class="dateLabel">').slice(1)) {
-    const dateMatch = part.match(/^(\d{2})\/(\d{2})\s+(?:일|월|화|수|목|금|토)요일<\/div>/)
+    const dateMatch = part.match(/^(\d{2})\/(\d{2})\s+([일월화수목금토])요일<\/div>/)
     if (!dateMatch) continue
-    const showDate = `${year}-${dateMatch[1]}-${dateMatch[2]}`
+    const showDate = inferMonthDayYear(Number(dateMatch[1]), Number(dateMatch[2]), now, { weekday: dateMatch[3] })
+    if (!showDate) continue
 
     const btnRe = /radio_button_checked<\/span>([\s\S]*?)<\/button>/g
     let m: RegExpExecArray | null
@@ -96,7 +99,7 @@ async function fetchSsrHtml(url: string): Promise<string> {
   }, { label: 'TinyTicket 페이지 요청' })
 }
 
-async function crawlTinyticketCsr(url: string, year: number): Promise<TinyTicketRow[]> {
+async function crawlTinyticketCsr(url: string, now: Date): Promise<TinyTicketRow[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { chromium } = await import(/* webpackIgnore: true */ 'playwright-chromium' as any)
   const browser = await chromium.launch({ headless: true })
@@ -105,7 +108,7 @@ async function crawlTinyticketCsr(url: string, year: number): Promise<TinyTicket
     await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 })
     const html: string = await page.content()
     await browser.close()
-    return parseTinyTicketHtml(html, year)
+    return parseTinyTicketHtml(html, now)
   } catch (err) {
     await browser.close().catch(() => {})
     throw err
@@ -116,15 +119,14 @@ export async function crawlTinyticketEventManager(
   context: ParseContext,
 ): Promise<CrawledShowtimeCandidate[]> {
   const now = new Date()
-  const year = now.getFullYear()
-  const today = now.toISOString().slice(0, 10)
+  const today = toKstIsoDate(now)
 
   const html = await fetchSsrHtml(context.source.listingUrl)
 
   // SSR theaters embed schedule data inline; CSR theaters (e.g. 인천미림) require Playwright
   const rows = html.includes('radio_button_checked')
-    ? parseTinyTicketHtml(html, year)
-    : await crawlTinyticketCsr(context.source.listingUrl, year)
+    ? parseTinyTicketHtml(html, now)
+    : await crawlTinyticketCsr(context.source.listingUrl, now)
 
   return dedupeCandidates(
     rows

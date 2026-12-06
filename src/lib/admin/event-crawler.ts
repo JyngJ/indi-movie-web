@@ -1,6 +1,6 @@
 import type { AdminEventSource, CrawledEventCandidate, EventType } from '@/types/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
-import { toKstIsoDate } from '@/lib/date'
+import { inferCalendarDate, toKstIsoDate } from '@/lib/date'
 import { inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
 
 export interface EventParseContext {
@@ -189,22 +189,20 @@ export async function crawlKofaEvents(
   const html = await res.text()
 
   const now = new Date()
-  const today = now.toISOString().slice(0, 10)
+  const today = toKstIsoDate(now)
   const candidates: CrawledEventCandidate[] = []
 
   for (const calBlock of html.split('<dl class="list-kofa-calendar-1">').slice(1)) {
     const monthMatch = calBlock.match(/<dt class="txt-month">(\d{1,2})월<\/dt>/)
     if (!monthMatch) continue
     const month = parseInt(monthMatch[1], 10)
-    const nowMonth = now.getMonth() + 1
-    const year = month < nowMonth - 6 ? now.getFullYear() + 1 : now.getFullYear()
 
     for (const dayBlock of calBlock.split('<dl class="list-day-1">').slice(1)) {
       const dayMatch = dayBlock.match(/<dt class="txt-day">(\d{1,2})\.\S+<\/dt>/)
       if (!dayMatch) continue
       const day = parseInt(dayMatch[1], 10)
-      const eventDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-      if (eventDate < today) continue
+      const eventDate = inferCalendarDate(month, day, now)
+      if (!eventDate || eventDate < today) continue
 
       for (const detailBlock of dayBlock.split('<ul class="list-detail-1">').slice(1)) {
         const isGv = detailBlock.includes('cm-icon-screen-1')
@@ -410,7 +408,7 @@ export async function crawlEmuEvents(
   const rssXml = await fetchEventHtml(rssUrl)
 
   const itemBlocks = rssXml.split('<item>').slice(1)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
   const candidates: CrawledEventCandidate[] = []
 
   for (const block of itemBlocks) {
@@ -517,7 +515,7 @@ export async function crawlLaikaCinemaEvents(
   const idxList = [...new Set(Array.from(tail.matchAll(/idx=(\d+)/g), (m) => m[1]))]
   if (idxList.length === 0) throw new Error('라이카 GV 포스트 idx를 찾지 못했습니다.')
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
   const candidates: CrawledEventCandidate[] = []
 
   const baseUrl = new URL(listUrl)
@@ -601,7 +599,7 @@ export async function crawlDtryxGvEvents(
   if (!theaterId) return [] // 극장 매칭 전이면 조회 불가 — 매칭 후 다음 크론에 자동 수집됨
 
   const supabase = createSupabaseAdminClient()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
 
   const { data: rows, error } = await supabase
     .from('showtimes')

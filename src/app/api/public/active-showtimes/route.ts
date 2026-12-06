@@ -1,3 +1,4 @@
+import { toKstIsoDate } from '@/lib/date'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { SHOWTIME_API_CACHE } from '@/lib/http/cachePolicy'
 
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const theaterIds = searchParams.get('theaterIds')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
 
   const supabase = createSupabaseAdminClient()
   let query = supabase
