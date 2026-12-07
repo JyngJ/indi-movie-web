@@ -44,3 +44,21 @@ export function formatDateLabel(dateStr: string): string {
   const dow = DOW[new Date(dateStr + 'T00:00:00').getDay()]
   return `${m}월 ${d}일(${dow})`
 }
+
+/** 실제로 존재하는 YYYY-MM-DD만 UTC 자정으로 변환한다. Date.parse의 월말 자동 보정을 거부한다. */
+export function parseIsoDate(iso: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
+  const timestamp = Date.parse(`${iso}T00:00:00Z`)
+  if (!Number.isFinite(timestamp)) return null
+  return new Date(timestamp).toISOString().slice(0, 10) === iso ? timestamp : null
+}
+
+/** 연도 없는 가까운 달력 일정. 1월의 12월은 작년, 12월의 1월은 내년으로 해석한다. */
+export function inferCalendarDate(month: number, day: number, now: Date): string | null {
+  if (!Number.isInteger(month) || !Number.isInteger(day)) return null
+  const [year, currentMonth] = toKstIsoDate(now).split('-').map(Number)
+  const offset = month - currentMonth
+  const inferredYear = year + (offset < -6 ? 1 : offset > 6 ? -1 : 0)
+  const iso = `${inferredYear}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  return parseIsoDate(iso) === null ? null : iso
+}

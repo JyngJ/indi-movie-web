@@ -586,7 +586,7 @@ export function useDirectorProfile(name: string | null) {
     queryFn: async () => {
       if (!name) return null
       const res = await fetch(`/api/public/director?name=${encodeURIComponent(name)}`)
-      if (!res.ok) return null
+      if (!res.ok) throw new Error('감독 정보를 불러오지 못했어요')
       return res.json()
     },
     staleTime: 30 * 60 * 1000,

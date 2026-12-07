@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDaysIso, formatLocalDate, formatLocalTimeHHMM, toKstIsoDate } from './index'
+import { inferCalendarDate, parseIsoDate, addDaysIso, formatLocalDate, formatLocalTimeHHMM, toKstIsoDate } from './index'
 
 describe('addDaysIso', () => {
   it('일수를 더한다', () => {
@@ -51,5 +51,35 @@ describe('formatLocalTimeHHMM', () => {
 
   it('한 자리 시·분을 0으로 패딩한다', () => {
     expect(formatLocalTimeHHMM(new Date(2026, 6, 5, 9, 5))).toBe('09:05')
+  })
+})
+
+describe('parseIsoDate', () => {
+  it('윤년과 월말의 실제 날짜만 허용한다', () => {
+    expect(parseIsoDate('2024-02-29')).toBe(Date.parse('2024-02-29T00:00:00Z'))
+    expect(parseIsoDate('2026-02-29')).toBeNull()
+    expect(parseIsoDate('2026-04-31')).toBeNull()
+    expect(parseIsoDate('2026-02-30')).toBeNull()
+    expect(parseIsoDate('')).toBeNull()
+  })
+})
+
+
+describe('연말·연초의 달력 일정', () => {
+  it('한국의 새해 자정에는 12월을 작년, 1월을 올해로 해석한다', () => {
+    const now = new Date('2026-12-31T15:00:00Z')
+    expect(toKstIsoDate(now)).toBe('2027-01-01')
+    expect(inferCalendarDate(12, 31, now)).toBe('2026-12-31')
+    expect(inferCalendarDate(1, 1, now)).toBe('2027-01-01')
+    expect(inferCalendarDate(12, 1, new Date('2027-01-31T00:00:00Z'))).toBe('2026-12-01')
+  })
+  it('연말에는 1월을 다음 해로 해석한다', () => {
+    expect(inferCalendarDate(1, 2, new Date('2026-12-31T14:59:59Z'))).toBe('2027-01-02')
+  })
+  it('해를 넘기는 날짜 계산과 윤년을 검증한다', () => {
+    expect(addDaysIso('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDaysIso('2027-01-01', -1)).toBe('2026-12-31')
+    expect(inferCalendarDate(2, 29, new Date('2027-01-01T00:00:00Z'))).toBeNull()
+    expect(inferCalendarDate(2, 29, new Date('2028-01-01T00:00:00Z'))).toBe('2028-02-29')
   })
 })

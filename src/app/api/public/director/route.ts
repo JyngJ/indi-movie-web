@@ -13,9 +13,16 @@ export async function GET(request: Request) {
     .from('directors')
     .select('name, original_name, photo_url, bio, source')
     .eq('name', name)
-    .single()
+    .maybeSingle()
 
-  if (error || !data) return Response.json(null, { status: 200, headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } })
+  if (error) {
+    console.error('[DIRECTOR_QUERY_FAILED]', error)
+    return Response.json({ error: '감독 정보를 불러오지 못했어요' }, {
+      status: 503, headers: { 'Cache-Control': 'no-store' },
+    })
+  }
+
+  if (!data) return Response.json(null, { status: 200, headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } })
 
   const row = data as Record<string, unknown>
   return Response.json({

@@ -1,3 +1,4 @@
+import { toKstIsoDate } from '@/lib/date'
 import type { CatalogMovie, CatalogResponse, CatalogShowtime, CatalogTheater } from '@/types/catalog'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { isAlmostSoldOut, isSoldOut } from './seatAvailability'
@@ -64,25 +65,28 @@ async function fetchAllRows<T>(
 ): Promise<T[]> {
   const rows: T[] = []
 
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  for (let page = 0; page <= MAX_PAGES; page += 1) {
     const from = page * PAGE_SIZE
-    const { data, error } = await buildPageQuery(from, from + PAGE_SIZE - 1)
+    // 정확히 상한만큼 있는 경우는 허용하고, 한 행 더 있을 때만 잘림으로 판정한다.
+    const to = page === MAX_PAGES ? from : from + PAGE_SIZE - 1
+    const { data, error } = await buildPageQuery(from, to)
     if (error) throw new Error(error.message)
 
     const batch = (data ?? []) as T[]
+    if (page === MAX_PAGES && batch.length > 0) {
+      // 일부만 받은 응답을 완전한 카탈로그로 캐시하지 않는다.
+      throw new Error(`[CATALOG_TRUNCATION] table=${table} rows>${PAGE_SIZE * MAX_PAGES}`)
+    }
     rows.push(...batch)
     if (batch.length < PAGE_SIZE) return rows
   }
 
-  console.error(
-    `[CATALOG_TRUNCATION] table=${table} rows>=${PAGE_SIZE * MAX_PAGES} 안전 상한 도달, 응답이 잘렸을 수 있음`,
-  )
-  return rows
+  throw new Error(`[CATALOG_TRUNCATION] table=${table}`)
 }
 
 export async function getCatalog(): Promise<CatalogResponse> {
   const supabase = createSupabaseAdminClient()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toKstIsoDate(new Date())
 
   const [theaterRows, movieRows, showtimeRows] = await Promise.all([
     fetchAllRows<TheaterRow>('theaters', (from, to) =>
@@ -128,8 +132,8 @@ function theaterFromRow(row: TheaterRow): CatalogTheater {
     name: row.name,
     address: row.address ?? '',
     city: row.city ?? '',
-    lat: Number(row.lat),
-    lng: Number(row.lng),
+    lat: row.lat == null || String(row.lat).trim() === '' ? NaN : Number(row.lat),
+    lng: row.lng == null || String(row.lng).trim() === '' ? NaN : Number(row.lng),
     kind: 'indie',
     phone: row.phone ?? undefined,
     website: row.website ?? undefined,
@@ -182,5 +186,6 @@ function showtimeFromRow(row: ShowtimeRow): CatalogShowtime {
 }
 
 function hasCoordinates(theater: CatalogTheater): boolean {
-  return Number.isFinite(theater.lat) && Number.isFinite(theater.lng)
+  return Number.isFinite(theater.lat) && Math.abs(theater.lat) <= 90
+    && Number.isFinite(theater.lng) && Math.abs(theater.lng) <= 180
 }
