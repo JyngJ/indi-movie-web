@@ -42,12 +42,20 @@ const FEEDBACK: Record<string, string> = {
 
 /** 파일별로 무엇을 지키는지. package.json 스크립트에 새 파일이 생겼는데 여기 없으면 "설명 없음"으로 드러난다. */
 const CONTRACTS: Record<string, { guard: string; why: string }> = {
+  'src/hooks/useFilterFeedback.browser.test.tsx': {
+    guard: '필터 변경 뒤 최신 조회가 끝나면 한 번만 결과를 알리고, 조회 실패를 빈 결과로 안내하지 않으며 한국의 새해 자정에 날짜를 갱신하는지, 긴 토스트가 좌우여백 안에 들어오는지 확인해요',
+    why: '불러오는 중에 상영이 없다고 알리거나, 새로고침마다 같은 안내를 반복하는 일을 막아요',
+  },
+  'src/components/domain/FilterBar.browser.test.tsx': {
+    guard: '영화·감독 칩을 누르면 검색을 열고, 지우기 버튼은 해당 필터만 해제하는지 확인해요',
+    why: '빈 결과를 만든 필터를 같은 자리에서 바꿀 수 있어야 해요',
+  },
   'src/components/domain/TheaterSheet.harden.browser.test.tsx': {
     guard: '극장 시트 조회 실패·재시도·기존 내용 보존과 드래그 취소·창 전환 후 복구를 확인해요',
     why: '조회 실패를 상영 없음으로 오인하거나, 취소된 드래그가 극장 시트를 닫는 일을 막아요',
   },
   'src/components/domain/FilmsEntry.browser.test.tsx': {
-    guard: '늦게 도착하는 랭킹이 같은 크기의 자리표시를 교체하고, 포스터 행이 함께 이동 없이 나타나는지, 추천·전체 상영작·영화제를 같은 줄에서 열 수 있고 뒤로 가면 추천으로 돌아오는지',
+    guard: '늦게 도착하는 랭킹이 같은 크기의 자리표시를 교체하고, 포스터 행이 함께 이동 없이 나타나는지, 추천·전체 상영작·영화제를 같은 줄에서 열 수 있고 뒤로 가면 추천으로 돌아오는지, 지역 조회 중에는 안내를 보류하고 빈 결과와 전국 복귀의 편수를 알리는지',
     why: '아래 섹션이 먼저 보였다가 랭킹이 끼어들며 밀리는 현상과 포스터마다 올라오는 연속 동작을 막습니다.',
   },
   'src/components/navigation/ScrollToTopButton.browser.test.tsx': {
