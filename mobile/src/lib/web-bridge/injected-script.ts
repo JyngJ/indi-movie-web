@@ -4,7 +4,7 @@ import { OWNER_TAB_JS, TAB_ROUTES, type TabName } from '@/lib/navigation-policy'
  * 웹 문서가 그려지기 전에 주입하는 스크립트.
  *
  * 1. 웹 자체 탭 바를 숨긴다 — 앱은 네이티브 탭 바를 쓴다.
- *    웹은 하단 요소 여백을 --nav-mobile-height(+ safe-area) 하나로 계산하므로(웹 레포 src/styles/tokens.css)
+ *    웹은 하단 요소 여백을 --nav-mobile-height(+ safe-area) 하나로 계산하므로(루트 src/styles/tokens.css)
  *    이 값을 네이티브 탭 바 높이로 덮는다. iOS 26 탭 바는 콘텐츠 위에 떠 있어서 0으로 두면 바텀 시트가 가려진다.
  * 2. navigator.geolocation / permissions.query('geolocation')을 네이티브 위치로 연결한다.
  *    WKWebView 기본 구현은 앱 권한과 별개로 사이트 권한을 한 번 더 묻고, 그 팝업에 퓨니코드 주소가 보인다.

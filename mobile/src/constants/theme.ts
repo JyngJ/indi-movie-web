@@ -1,5 +1,5 @@
 /**
- * 웹 레포 src/styles/tokens.css에서 옮겨 온 값. 네이티브로 그리는 부분(탭 바, 오프라인 화면)에만 쓴다.
+ * 루트 src/styles/tokens.css에서 옮겨 온 값. 네이티브로 그리는 부분(탭 바, 오프라인 화면)에만 쓴다.
  * 웹 토큰이 바뀌면 같이 맞출 것.
  */
 export const colors = {

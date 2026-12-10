@@ -43,7 +43,7 @@ function openInBrowser(url: string) {
 /**
  * 탭 하나가 가진 웹뷰. 탭을 처음 열 때 만들고, 한 번 연 탭은 계속 둔다.
  * 앱 시작 때 네 탭을 한꺼번에 띄우면 보이지 않는 탭도 페이지를 통째로 받는다 —
- * 특히 지도 탭은 CARTO 타일을 받는데, 타일 요청 수가 곧 비용이다(웹 레포 src/lib/map/basemap.ts).
+ * 특히 지도 탭은 CARTO 타일을 받는데, 타일 요청 수가 곧 비용이다(루트 src/lib/map/basemap.ts).
  * 지도를 열지 않은 사람에게도 앱을 켤 때마다 타일 요청이 나가지 않게 한다.
  */
 export function SiteWebView({ tab }: { tab: TabName }) {
