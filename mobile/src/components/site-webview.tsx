@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as WebBrowser from 'expo-web-browser';
 import type { LocationSubscription } from 'expo-location';
-import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView, { type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
@@ -18,7 +18,6 @@ import { buildInjectedScript } from '@/lib/web-bridge/injected-script';
 import { parseBridgeMessage, rejectScript, resolveScript } from '@/lib/web-bridge/messages';
 
 // 시작 화면은 처음 보이는 상영작 탭이 로드를 마치면 내린다 (_layout의 preventAutoHideAsync와 짝).
-// 지도 탭도 앱 시작과 함께 로드되고 대개 먼저 끝나서, 아무 탭이나 기준으로 삼으면 보이는 화면이 아직 비어 있다.
 let splashHidden = false;
 
 function hideSplashOnce() {
@@ -41,8 +40,23 @@ function openInBrowser(url: string) {
   });
 }
 
-/** 탭 하나가 가진 웹뷰. 운영 사이트의 해당 경로를 띄우고 네이티브 기능을 연결한다 */
+/**
+ * 탭 하나가 가진 웹뷰. 탭을 처음 열 때 만들고, 한 번 연 탭은 계속 둔다.
+ * 앱 시작 때 네 탭을 한꺼번에 띄우면 보이지 않는 탭도 페이지를 통째로 받는다 —
+ * 특히 지도 탭은 CARTO 타일을 받는데, 타일 요청 수가 곧 비용이다(웹 레포 src/lib/map/basemap.ts).
+ * 지도를 열지 않은 사람에게도 앱을 켤 때마다 타일 요청이 나가지 않게 한다.
+ */
 export function SiteWebView({ tab }: { tab: TabName }) {
+  const focused = useIsFocused();
+  const [opened, setOpened] = useState(focused);
+  // 렌더 중 상태 갱신 — 처음 포커스를 받은 그 렌더에서 바로 웹뷰를 만든다(effect를 기다리면 빈 화면이 한 번 그려진다)
+  if (focused && !opened) setOpened(true);
+  if (!opened) return <View style={styles.container} />;
+  return <TabWebView tab={tab} />;
+}
+
+/** 운영 사이트의 탭 경로를 띄우고 네이티브 기능을 연결한다 */
+function TabWebView({ tab }: { tab: TabName }) {
   const ref = useRef<WebView>(null);
   // 다른 탭이 맡겨 둔 주소가 있으면 거기서, 없으면 탭 기본 경로에서 시작한다
   const initialUri = useMemo(() => takePendingTabUrl(tab) ?? `${SITE_URL}${pathForTab(tab)}`, [tab]);
