@@ -21,7 +21,7 @@ export type NavigationDecision =
 
 /**
  * 각 탭이 맡는 경로. 상영작 탭('/')은 루트만 맡고, 상세 경로는 어느 탭에서든 그 자리에서 연다.
- * 주입 스크립트도 이 표를 그대로 받아 쓴다 — 규칙을 두 곳에 적지 않는다.
+ * 주입 스크립트도 이 표를 그대로 받아 쓴다.
  */
 export const TAB_ROUTES: readonly { tab: TabName; path: string; prefix: boolean }[] = [
   { tab: 'map', path: '/map', prefix: false },
@@ -37,8 +37,26 @@ export function tabForPath(pathname: string): TabName | null {
   return route?.tab ?? null;
 }
 
+/** 웹뷰에 주입하는 tabForPath — 함수는 웹뷰로 못 넘겨서 따로 적는다. 둘이 같은지는 테스트가 검사한다 */
+export const OWNER_TAB_JS = `function ownerTab(routes, path) {
+    for (var i = 0; i < routes.length; i++) {
+      var r = routes[i];
+      if (path === r.path || (r.prefix && path.indexOf(r.path + '/') === 0)) return r.tab;
+    }
+    return null;
+  }`;
+
 export function pathForTab(tab: TabName): string {
   return TAB_ROUTES.find((r) => r.tab === tab)!.path;
+}
+
+/** 우리 사이트 주소인가 — 웹뷰에서 열지, 브리지 메시지를 받을지 정하는 기준 */
+export function isSiteUrl(rawUrl: string, siteUrl: string): boolean {
+  try {
+    return new URL(rawUrl).host === new URL(siteUrl).host;
+  } catch {
+    return false;
+  }
 }
 
 export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: TabName): NavigationDecision {
@@ -51,8 +69,7 @@ export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: Ta
   // about:blank·data:·blob:은 웹뷰가 처리하고, tel:·mailto: 등은 WebView의 originWhitelist가 시스템 앱으로 넘긴다
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { kind: 'stay' };
 
-  const site = new URL(siteUrl);
-  if (url.host !== site.host) {
+  if (!isSiteUrl(rawUrl, siteUrl)) {
     return IN_WEBVIEW_HOSTS.includes(url.hostname) ? { kind: 'stay' } : { kind: 'browser', url: rawUrl };
   }
 

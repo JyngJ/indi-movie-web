@@ -1,19 +1,46 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import vm from 'node:vm';
 
-import { decideNavigation, tabForPath } from './navigation-policy.ts';
+import {
+  OWNER_TAB_JS,
+  TAB_ROUTES,
+  decideNavigation,
+  isSiteUrl,
+  tabForPath,
+  type TabName,
+} from './navigation-policy.ts';
 
 const SITE = 'https://www.xn--hq1bv8o5phw2d7wt.com';
 
-test('탭 경로 판정 — 상영작은 루트만, 소식·MY는 하위 경로까지', () => {
-  assert.equal(tabForPath('/map'), 'map');
-  assert.equal(tabForPath('/'), 'index');
-  assert.equal(tabForPath('/feed'), 'feed');
-  assert.equal(tabForPath('/my/favorites'), 'my');
-  assert.equal(tabForPath('/movie/123'), null);
-  assert.equal(tabForPath('/mypage'), null);
-  assert.equal(tabForPath('/map/extra'), null);
+const injectedOwnerTab = vm.runInNewContext(`(${OWNER_TAB_JS})`) as (
+  routes: typeof TAB_ROUTES,
+  path: string,
+) => TabName | null;
+
+const TAB_CASES: [path: string, tab: TabName | null][] = [
+  ['/map', 'map'],
+  ['/', 'index'],
+  ['/feed', 'feed'],
+  ['/my/favorites', 'my'],
+  ['/movie/123', null],
+  ['/mypage', null],
+  ['/map/extra', null],
+];
+
+test('탭 경로 판정 — 상영작은 루트만, 소식·MY는 하위 경로까지 (앱·주입 스크립트 같은 답)', () => {
+  for (const [path, tab] of TAB_CASES) {
+    assert.equal(tabForPath(path), tab, `tabForPath ${path}`);
+    assert.equal(injectedOwnerTab(TAB_ROUTES, path), tab, `ownerTab ${path}`);
+  }
+});
+
+test('우리 사이트 판정 — 브리지 메시지는 사이트 페이지에서 온 것만 받는다', () => {
+  assert.equal(isSiteUrl(`${SITE}/map?theater=7`, SITE), true);
+  assert.equal(isSiteUrl('https://kauth.kakao.com/oauth/authorize', SITE), false);
+  assert.equal(isSiteUrl('about:blank', SITE), false);
+  assert.equal(isSiteUrl('not a url', SITE), false);
 });
 
 test('상세 화면은 지금 탭에서 연다', () => {
