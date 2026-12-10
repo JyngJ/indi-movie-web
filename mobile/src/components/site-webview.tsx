@@ -41,13 +41,16 @@ function openInBrowser(url: string) {
 }
 
 /**
- * 탭 하나가 가진 웹뷰. 탭을 처음 열 때 만든다.
- * 앱 시작 때 네 탭을 한꺼번에 띄우면 처음 설치한 사람에게 온보딩이 네 탭 모두에 뜬다 —
- * 웹은 온보딩 완료 여부를 페이지가 뜰 때 한 번만 읽어서, 한 탭에서 끝내도 이미 뜬 탭은 모른다.
+ * 탭 하나가 가진 웹뷰. 탭을 처음 열 때 만들고, 한 번 연 탭은 계속 둔다.
+ * 앱 시작 때 네 탭을 한꺼번에 띄우면 보이지 않는 탭도 페이지를 통째로 받는다 —
+ * 특히 지도 탭은 CARTO 타일을 받는데, 타일 요청 수가 곧 비용이다(웹 레포 src/lib/map/basemap.ts).
+ * 지도를 열지 않은 사람에게도 앱을 켤 때마다 타일 요청이 나가지 않게 한다.
  */
 export function SiteWebView({ tab }: { tab: TabName }) {
   const focused = useIsFocused();
-  const [opened, setOpened] = useState(focused);  if (focused && !opened) setOpened(true);
+  const [opened, setOpened] = useState(focused);
+  // 렌더 중 상태 갱신 — 처음 포커스를 받은 그 렌더에서 바로 웹뷰를 만든다(effect를 기다리면 빈 화면이 한 번 그려진다)
+  if (focused && !opened) setOpened(true);
   if (!opened) return <View style={styles.container} />;
   return <TabWebView tab={tab} />;
 }
