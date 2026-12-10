@@ -1,4 +1,5 @@
 import { toKstIsoDate } from '@/lib/date'
+import { normalizeClockTime, normalizeShowDateTime } from './showDateTime'
 import type {
   AdminTheaterSource,
   CrawledShowtimeCandidate,
@@ -38,11 +39,15 @@ export function buildCandidate(input: {
   confidence: number
   warnings: string[]
 }): CrawledShowtimeCandidate {
+  // 심야 회차 `24:28`은 다음 날 `00:28`이다. 지문도 정규화한 값으로 만들어야
+  // 같은 회차를 다음 날 화면에서 `00:28`로 읽었을 때와 하나로 합쳐진다.
+  const { showDate, showTime } = normalizeShowDateTime(input.showDate, input.showTime)
+  const endTime = normalizeClockTime(input.endTime)
   const fingerprint = [
     input.context.source.theaterId,
     input.movieTitle,
-    input.showDate,
-    input.showTime,
+    showDate,
+    showTime,
     input.screenName,
   ]
     .join('|')
@@ -56,9 +61,9 @@ export function buildCandidate(input: {
     movieTitle: input.movieTitle.trim(),
     releaseYear: input.releaseYear,
     screenName: input.screenName.trim(),
-    showDate: input.showDate,
-    showTime: input.showTime,
-    endTime: input.endTime,
+    showDate,
+    showTime,
+    endTime,
     formatType: normalizeFormat(input.formatText),
     language: normalizeLanguage(input.formatText),
     seatAvailable: input.seatAvailable,
@@ -280,13 +285,18 @@ export function normalizeKoreanName(value: string | undefined | null) {
   return String(value ?? '').replace(/\s+/g, '').replace(/[()（）\-_·.]/g, '').toLowerCase()
 }
 
+/**
+ * `1930` · `19:30` → `19:30`. 24시 넘김 표기(`24:28`)는 접지 않고 그대로 돌려준다 —
+ * 여기서 `% 24`로 접으면 날짜를 넘길 단서가 사라져 전날 새벽 회차로 저장된다.
+ * 날짜와 함께 접는 일은 buildCandidate(normalizeShowDateTime)가 한다.
+ */
 export function normalizeDtryxTime(value: unknown) {
   const text = String(value ?? '').trim()
   const match = text.match(/^(\d{1,2}):?(\d{2})$/)
 
   if (!match) return undefined
 
-  const hour = parseInt(match[1], 10) % 24
+  const hour = parseInt(match[1], 10)
   return `${String(hour).padStart(2, '0')}:${match[2]}`
 }
 
@@ -299,7 +309,8 @@ export function normalizeCompactTime(value: unknown) {
   const text = String(value ?? '').trim()
   const compact = text.match(/^(\d{1,2})(\d{2})$/)
   if (compact) {
-    const hour = parseInt(compact[1], 10) % 24
+    // 24시 넘김은 접지 않는다 — normalizeDtryxTime 주석 참고
+    const hour = parseInt(compact[1], 10)
     return `${String(hour).padStart(2, '0')}:${compact[2]}`
   }
 
