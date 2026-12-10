@@ -49,6 +49,7 @@ import { crawlHdArtsCenter } from './crawler/hdArtsCenter'
 import { extractKoreanWeekday, inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
 import { crawlDonggumcBoard } from './crawler/donggumc'
 import { parseCineQMovieTable, toCineQPlayDate } from './crawler/cineq'
+import { listingDatesForShowtimes } from './crawler/showDateTime'
 import { parseDrfaCalendar } from './crawler/drfa'
 import { parseMoonhwainTimeTableDates, parseMoonhwainTimeTableDay } from './crawler/moonhwainTimeTable'
 import { hasMoonhwainSessions, parseMoonhwainReservationDates, parseMoonhwainReservationDay } from './crawler/moonhwainReservation'
@@ -506,7 +507,8 @@ async function updateMovieeSeats(sources: AdminTheaterSource[], dbCandidates: an
         referer: `${origin}/Theater/Index`,
       })
 
-      const showDates = [...new Set(candidatesForSource.map(c => c.show_date).filter(Boolean))]
+      // 심야 회차가 전날 표에 `24:xx`로 실릴 수 있어 새벽 회차가 있으면 전날 표도 읽는다
+      const showDates = listingDatesForShowtimes(candidatesForSource)
       const updatedCandidates: { fingerprint: string; seatAvailable: number; seatTotal: number }[] = []
       let warningCount = 0
 
@@ -559,7 +561,8 @@ async function updateCineQSeats(sources: AdminTheaterSource[], dbCandidates: any
       if (candidatesForSource.length === 0) return { source, candidates: [] }
 
       const theaterCode = cineQTheaterCode(source.listingUrl)
-      const showDates = [...new Set(candidatesForSource.map(c => c.show_date).filter(Boolean))] as string[]
+      // 씨네Q는 심야 회차를 전날 표에 `24:28`로 싣는다 — 새벽 회차가 있으면 전날 표도 읽는다
+      const showDates = listingDatesForShowtimes(candidatesForSource)
       const context: ParseContext = { source, inputKind: 'url', sourceUrl: source.listingUrl }
       const updatedCandidates: { fingerprint: string; seatAvailable: number; seatTotal: number }[] = []
       let warningCount = 0

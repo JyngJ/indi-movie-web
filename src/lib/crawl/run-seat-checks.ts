@@ -87,7 +87,8 @@ export async function runSeatChecks(): Promise<RunSeatResult> {
   // DB에서 오늘 이후의 상영 후보들 미리 조회
   const { data: dbRows } = await supabase
     .from('showtime_candidates')
-    .select('id, source_id, booking_url, fingerprint, show_date')
+    // show_time: 새벽 회차는 전날 시간표에 `24:xx`로 실려 있어 조회 날짜를 정할 때 쓴다(listingDatesForShowtimes)
+    .select('id, source_id, booking_url, fingerprint, show_date, show_time')
     .gte('show_date', todayDash)
 
   const knownFingerprints = new Set((dbRows ?? []).map((r) => r.fingerprint))
