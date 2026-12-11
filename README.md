@@ -112,6 +112,8 @@ Leaflet의 내장 `flyTo`·`flyToBounds`를 RAF 루프 기반 스프링 물리�
 
 ## 프로젝트 구조
 
+웹(Next.js)은 루트, iOS 앱(Expo React Native 셸)은 [`mobile/`](mobile/)에 있습니다. 앱은 `package.json`을 따로 쓰는 독립 프로젝트라 웹 빌드·타입 검사·Vercel 배포 대상에서 빠져 있습니다 — 자세한 내용은 [`mobile/README.md`](mobile/README.md).
+
 ```
 src/
 ├── app/                    # Next.js App Router 페이지
@@ -175,7 +177,7 @@ src/
 | 7 | 계정 — 카카오·구글 로그인, 4탭 개편, 프로필 | ✅ 완료 |
 | 8 | 관심 — 영화·감독·극장 등록, 지도 하이라이트, 관심 목록 | ✅ 완료 |
 | 9 | 소식 — 관심 대상 새 상영 알림, 알림 설정 | ✅ 완료 |
-| 10 | 네이티브 앱(Capacitor) 확장 | 예정 |
+| 10 | 네이티브 앱(Expo React Native 셸, [`mobile/`](mobile/)) | 진행 중 |
 
 ---
 
