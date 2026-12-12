@@ -126,6 +126,28 @@ interface MovielandOptionStock {
   is_selling?: string
   use_soldout?: string
   use_soldout_original?: string
+  /** 자동 품절 — 재고가 0이 되면 'T' */
+  is_auto_soldout?: string
+}
+
+/**
+ * 무비랜드 좌석 옵션이 지금 팔리는지.
+ *
+ * 2026-12 무비랜드 페이지의 option_stock_data에서 stock_number 키가 대부분 빠졌다
+ * (외부 실측: 9개 상품 옵션 2,910개 중 2,529개에 키가 없음, 나머지 381개는 "0" + is_auto_soldout "T").
+ * 예전 규칙(stock_number > 0)은 키가 없으면 0으로 읽어 전 좌석을 품절로 셌고, 그래서 전 회차가
+ * 0석 + "매진 또는 판매 중지" 경고를 달았다(2026-12-13 리포트 96개 ⚠️ 96, 서비스 회차 85개 전부 0석).
+ *
+ * 그래서 재고 수가 "없음"과 "0"을 구분한다. 키가 없으면 재고로 판단하지 않고 진열·판매·자동 품절
+ * 플래그만 본다. 키가 있으면(재고 관리를 켠 옵션) 예전처럼 1 이상이어야 판다.
+ * use_soldout은 "품절 표시 기능 사용" 설정값이라 품절 여부가 아니다 — 보지 않는다.
+ */
+export function isMovielandOptionAvailable(option: MovielandOptionStock): boolean {
+  if (option.is_display === 'F' || option.is_selling === 'F') return false
+  if (option.is_auto_soldout === 'T') return false
+  const rawStock = option.stock_number
+  const hasStock = rawStock != null && String(rawStock).trim() !== ''
+  return hasStock ? toInt(rawStock, 0) > 0 : true
 }
 
 export async function resolveCrawlInput(
@@ -1174,7 +1196,7 @@ function extractMovielandProductUrls(content: string, sourceUrl: string) {
   return Array.from(new Set(urls)).slice(0, 60)
 }
 
-function parseMovielandProduct(content: string, productUrl: string, context: ParseContext) {
+export function parseMovielandProduct(content: string, productUrl: string, context: ParseContext) {
   const stockData = parseMovielandOptionStockData(content)
   const movieTitle = extractMovielandMovieTitle(content)
   const price = extractMovielandPrice(content)
@@ -1208,12 +1230,8 @@ function parseMovielandProduct(content: string, productUrl: string, context: Par
       seatAvailable: 0,
       rawItems: [],
     }
-    const isDisplay = option.is_display !== 'F'
-    const isSelling = option.is_selling !== 'F'
-    const stockNumber = toInt(option.stock_number, 0)
-
     current.seatTotal += 1
-    if (isDisplay && isSelling && stockNumber > 0) {
+    if (isMovielandOptionAvailable(option)) {
       current.seatAvailable += 1
     }
     current.rawItems.push(option)
