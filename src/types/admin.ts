@@ -206,7 +206,7 @@ export interface AdminMovie {
 }
 
 export interface AdminExternalMovie {
-  provider: 'kmdb' | 'local' | 'cine21'
+  provider: 'kmdb' | 'local' | 'cine21' | 'kobis'
   externalId: string
   movieId: string
   movieSeq: string
