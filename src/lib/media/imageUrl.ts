@@ -34,3 +34,28 @@ export function licensedImageUrl(value: string | null | undefined): string | nul
     return url.href
   } catch { return null }
 }
+
+/** 원본을 그대로 내려받아 쓰는 포스터 호스트 — Vercel 이미지 변환을 거치지 않는다. */
+const DIRECT_POSTER_HOSTS: readonly string[] = ['file.koreafilm.or.kr']
+
+/**
+ * next/image에 넘길 포스터 src와 `unoptimized` 여부.
+ *
+ * Vercel Hobby의 이미지 변환은 월 5,000건이다. 2026-11-16~12-13 4주 동안 5,675건으로 한도를
+ * 넘었고, 96%가 KMDb 포스터, 변환을 일으킨 요청의 90%가 meta-webindexer 크롤러였다
+ * (긴 꼬리의 상세 페이지를 훑으며 포스터마다 새 변환을 만든다).
+ *
+ * KMDb 섬네일은 원본도 작고(변환 전 중앙값 약 44KB) https로 바로 받을 수 있으며, 지도 핀·상영작
+ * 그리드(PosterThumb)가 이미 같은 원본을 `<img>`로 직접 쓴다. 그래서 KMDb 포스터는 원본을 직접
+ * 그린다. 대가: 포스터 한 장 전송량이 변환본(약 9KB) 대비 늘어난다.
+ *
+ * 다른 호스트는 핫링크 차단·mixed content 위험이 있어 지금처럼 변환 경로에 둔다.
+ */
+export function posterImageSource(url: string): { src: string; unoptimized: boolean } {
+  const src = toSecureImageUrl(url)
+  try {
+    return { src, unoptimized: DIRECT_POSTER_HOSTS.includes(new URL(src).hostname) }
+  } catch {
+    return { src, unoptimized: false }
+  }
+}

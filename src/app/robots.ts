@@ -59,6 +59,14 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         userAgent: ['GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'meta-externalagent'],
         disallow: '/',
       },
+      /* SEO 분석 도구 크롤러도 막는다(2026-12). 검색 노출·인용과 무관하게 타사 백링크 지표를
+         만들려고 긴 꼬리의 상세 페이지를 훑는다 — 2026-12 한 주에 semrush·ahrefs만 상세 재렌더
+         (캐시 MISS·STALE) 약 1,100건을 일으켰고, 재렌더는 Active CPU와 ISR 쓰기로 나간다.
+         자체 사이트 감사 도구(Ahrefs Webmaster Tools 등)를 쓰게 되면 그 봇 이름만 여기서 뺀다. */
+      {
+        userAgent: ['SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot', 'DataForSeoBot', 'BLEXBot', 'Barkrowler'],
+        disallow: '/',
+      },
     ],
     sitemap: [`${BASE_URL}/sitemap.xml`, ...movieSitemaps],
   }

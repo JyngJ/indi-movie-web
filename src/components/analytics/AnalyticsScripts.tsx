@@ -1,20 +1,30 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import Script from 'next/script'
 import { Analytics } from '@vercel/analytics/next'
+import { isLikelyCrawler } from '@/lib/http/crawlerUserAgent'
 
 const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
 // Meta Pixel (Dataset) — env override 가능, 기본값은 발급된 데이터셋 ID
 const metaPixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '1180526664237073'
 
+const subscribeNothing = () => () => {}
+/* 브라우저 UA는 바뀌지 않으므로 구독할 것이 없다. 서버 렌더에선 false — 하이드레이션 뒤에만 켠다. */
+const readIsHumanBrowser = () => !navigator.webdriver && !isLikelyCrawler(navigator.userAgent)
+const readOnServer = () => false
+
 export function AnalyticsScripts() {
   const pathname = usePathname()
+  /* 렌더링 봇에는 Vercel Web Analytics를 붙이지 않는다. 봇 비콘은 Vercel이 202로 받고 집계에서
+     버리지만 요청은 CDN 한도에 잡힌다(2026-12 한 주 약 5,500건, lib/http/crawlerUserAgent.ts). */
+  const isHumanBrowser = useSyncExternalStore(subscribeNothing, readIsHumanBrowser, readOnServer)
   // 인증·해지 토큰을 분석 서비스로 전송하지 않는다.
   if (pathname?.startsWith('/email/')) return null
   return (
     <>
-      <Analytics />
+      {isHumanBrowser && <Analytics />}
       {gaId && (
         <>
           <Script

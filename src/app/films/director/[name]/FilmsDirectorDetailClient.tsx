@@ -10,7 +10,7 @@ import { FavoriteActionRow } from '@/components/domain/favorites/FavoriteActionR
 import Image from 'next/image'
 import { useMovies, useActiveMovieIds, useDirectorProfile } from '@/lib/supabase/queries'
 import { normalizeTitle } from '@/lib/text/normalizeTitle'
-import { toSecureImageUrl } from '@/lib/media/imageUrl'
+import { toSecureImageUrl, posterImageSource } from '@/lib/media/imageUrl'
 import type { Movie } from '@/types/api'
 import { RegionFilterWidget } from '@/components/domain/filterBar/RegionFilterWidget'
 import { shareAndTrack } from '@/lib/analytics/shareTracking'
@@ -34,7 +34,7 @@ function NowPlayingPoster({ movie, isDesktop, onClick }: { movie: Movie; isDeskt
     <button onClick={onClick} style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minHeight: 'auto', width: w, flexShrink: 0 }}>
       <div style={{ width: w, height: h, borderRadius: 8, overflow: 'hidden', flexShrink: 0, position: 'relative', backgroundColor: 'var(--color-surface-raised)' }}>
         {movie.posterUrl ? (
-          <Image src={movie.posterUrl} alt={movie.title} fill sizes={`${w}px`} style={{ objectFit: 'cover' }} />
+          <Image {...posterImageSource(movie.posterUrl)} alt={movie.title} fill sizes={`${w}px`} style={{ objectFit: 'cover' }} />
         ) : (
           <div style={{ width: '100%', height: '100%', background: 'var(--color-neutral-800)' }} />
         )}

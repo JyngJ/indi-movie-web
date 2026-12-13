@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { licensedImageUrl, toSecureImageUrl } from './imageUrl'
+import { licensedImageUrl, posterImageSource, toSecureImageUrl } from './imageUrl'
 
 describe('toSecureImageUrl', () => {
   it('http 포스터를 https로 올린다', () => {
@@ -39,5 +39,24 @@ describe('licensedImageUrl', () => {
     expect(licensedImageUrl('javascript:alert(1)')).toBeNull()
     expect(licensedImageUrl('not a url')).toBeNull()
     expect(licensedImageUrl(null)).toBeNull()
+  })
+})
+
+describe('posterImageSource', () => {
+  it('KMDb 포스터는 https 원본을 변환 없이 쓴다', () => {
+    expect(posterImageSource('http://file.koreafilm.or.kr/thm/02/99/19/03/tn_DPF031411.jpg')).toEqual({
+      src: 'https://file.koreafilm.or.kr/thm/02/99/19/03/tn_DPF031411.jpg',
+      unoptimized: true,
+    })
+  })
+
+  it('다른 호스트는 지금처럼 변환 경로에 둔다', () => {
+    expect(posterImageSource('https://image.cine21.com/a.jpg')).toEqual({ src: 'https://image.cine21.com/a.jpg', unoptimized: false })
+    expect(posterImageSource('https://abc.supabase.co/storage/v1/object/public/p.jpg').unoptimized).toBe(false)
+  })
+
+  it('호스트를 흉내 낸 주소와 상대 경로는 변환 경로에 둔다', () => {
+    expect(posterImageSource('https://file.koreafilm.or.kr.evil.example/a.jpg').unoptimized).toBe(false)
+    expect(posterImageSource('/illust/no-poster.png')).toEqual({ src: '/illust/no-poster.png', unoptimized: false })
   })
 })
