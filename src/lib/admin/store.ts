@@ -21,6 +21,15 @@ import { searchKmdbMovies } from '@/lib/admin/kmdb'
 import { pickKmdbAlternatives } from '@/lib/admin/kmdbAlternatives'
 import { confirmsRereleaseByRuntime, listingIdentity, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
 import { stripEditionSuffix, stripTrailingPunctuation } from '@/lib/admin/titleEdition'
+import {
+  exactExternalTitleMatches,
+  isYearMatch,
+  pickExactExternalMovie,
+  pickRereleaseExternalMovie,
+} from '@/lib/admin/externalMovieMatch'
+import { resolveKobisFallbackMovie } from '@/lib/admin/kobisFallback'
+import { importKobisExternalMovie } from '@/lib/admin/kobisImport'
+import { createKobisMovieSearcher, type KobisMovieSearcher } from '@/lib/kobis/searchMovie'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { chunk, dedupeByKey, isMatchUnchanged, isMissingRpcError } from '@/lib/crawl/bulkWrites'
 import { selectAutoMatchCandidates, summarizeAutoMatchOutcomes } from '@/lib/crawl/autoMatchSummary'
@@ -792,6 +801,8 @@ export async function autoMatchShowtimeCandidates(ids?: string[]): Promise<Candi
   const { candidates, theaters, movies, providerMovieAliases } = await fetchAutoMatchInputs(supabase, ids)
 
   const movieResolutionCache = new Map<string, MovieResolutionResult>()
+  // 실행 한 번 동안만 쓰는 KOBIS 검색기 — 같은 제목은 실패까지 캐시한다. 키가 없으면 아무것도 부르지 않는다
+  const kobis = createKobisMovieSearcher()
   const ambiguousGroups = new Map<string, AmbiguousGroupDraft>()
   // 판정은 메모리에서 다 끝낸 뒤 DB에는 묶어서 쓴다 — 후보마다 요청 2번씩 보내던 것이
   // 크롤러 Supabase 요청의 대부분이었다(2026-10 로그 실측). 결과가 그대로인 후보는 쓰지 않는다.
@@ -800,7 +811,7 @@ export async function autoMatchShowtimeCandidates(ids?: string[]): Promise<Candi
 
   for (const candidate of candidates) {
     const theater = resolveTheater(candidate, theaters)
-    const movieResult = await resolveMovieForApproval(candidate, movies, movieResolutionCache, providerMovieAliases)
+    const movieResult = await resolveMovieForApproval(candidate, movies, movieResolutionCache, providerMovieAliases, kobis)
     const movie = movieResult.movie
     const warnings = mergeWarnings(candidate.warnings, [
       theater ? undefined : `자동 극장 매칭 실패: ${candidate.theaterName}`,
@@ -1016,6 +1027,13 @@ export async function createAdminMovie(input: AdminMovieInput) {
 
 export async function importAdminExternalMovie(input: AdminExternalMovie) {
   const supabase = createSupabaseAdminClient()
+  // KOBIS movieCd가 아래 kmdb_id 경로로 새지 않게 전용 저장 경로로 보낸다
+  if (input.provider === 'kobis') {
+    const imported = await importKobisExternalMovie(input, supabase)
+    if (!imported) throw new Error('KOBIS 영화를 저장하지 못했어요')
+    if (imported.created) void ensureDirectorProfiles(input.director ?? [])
+    return { id: imported.id, label: imported.title, description: `KOBIS · ${imported.year}` }
+  }
   const isCine21 = input.provider === 'cine21'
   const movieRow = {
     title: input.title,
@@ -1125,11 +1143,12 @@ export async function approveShowtimeCandidates(
   const theaters = (theaterRows ?? []) as TheaterRow[]
   const movies = flattenMatchMovies(movieRows)
   const movieResolutionCache = new Map<string, MovieResolutionResult>()
+  const kobis = createKobisMovieSearcher()
   const providerMovieAliases = buildProviderMovieAliases((aliasRows ?? []) as Pick<CandidateRow, 'raw_text' | 'matched_movie_id'>[])
 
   for (const candidate of candidates) {
     const theater = resolveTheater(candidate, theaters)
-    const movieResult = await resolveMovieForApproval(candidate, movies, movieResolutionCache, providerMovieAliases)
+    const movieResult = await resolveMovieForApproval(candidate, movies, movieResolutionCache, providerMovieAliases, kobis)
     const movie = movieResult.movie
 
     if (!theater || !movie) {
@@ -1226,6 +1245,7 @@ async function resolveMovieForApproval(
   movies: MovieRow[],
   cache?: Map<string, MovieResolutionResult>,
   providerMovieAliases?: ProviderMovieAliases,
+  kobis?: KobisMovieSearcher,
 ): Promise<MovieResolutionResult> {
   const identity = listingIdentity(candidate)
   const localMovie = resolveMovie(candidate, movies, providerMovieAliases)
@@ -1256,9 +1276,12 @@ async function resolveMovieForApproval(
   const cached = cache?.get(cacheKey)
   if (cached) return cached
 
+  // KMDb에 같은 제목이 있었던 제목은 KOBIS로 다시 찾지 않는다 — KMDb가 동명이라 일부러 보류한 걸 뒤집지 않게
+  const kmdbTitleHits = new Set<string>()
   try {
     for (const title of titles) {
       const externalMovies = await searchKmdbMovies(title)
+      if (exactExternalTitleMatches(title, externalMovies).length > 0) kmdbTitleHits.add(title)
       const externalMovie = pickExactExternalMovie(title, externalMovies, expectedYear, identity)
         // 제목에 연도가 박혀 있으면 그 연도가 맞는 것이므로 재상영 구제를 하지 않는다
         ?? (titleYear == null ? pickRereleaseExternalMovie(title, externalMovies, expectedYear) : undefined)
@@ -1287,34 +1310,41 @@ async function resolveMovieForApproval(
       return result
     }
   } catch {
-    // KMDB 실패 (키 없음 포함) → 씨네21 fallback으로 계속
+    // KMDB 실패 (키 없음 포함) → KOBIS fallback으로 계속
   }
 
-  // KMDB에 없으면 씨네21에서 검색 후 자동 임포트
-  try {
-    for (const title of titles) {
-      const cine21Movie = await searchAndImportCine21(title, createSupabaseAdminClient())
-      if (!cine21Movie) continue
-      movies.push(cine21Movie)
-      const result = { movie: cine21Movie }
-      cache?.set(cacheKey, result)
-      rememberProviderMovieAlias(candidate, cine21Movie, providerMovieAliases)
-      return result
+  // KMDB가 못 잡으면 KOBIS에서 찾는다. 같은 규칙으로 고르고, 확신이 없으면 보류(사람 확인)
+  if (kobis) {
+    try {
+      const outcome = await resolveKobisFallbackMovie(titles, { expectedYear, titleYear, identity }, kobis, kmdbTitleHits)
+      if (outcome.movie) {
+        const imported = await importKobisExternalMovie(outcome.movie, createSupabaseAdminClient())
+        if (imported) {
+          if (imported.created) void ensureDirectorProfiles(outcome.movie.director ?? [])
+          const movie = movies.find((m) => m.id === imported.id) ?? {
+            id: imported.id,
+            title: imported.title,
+            year: imported.year,
+            kmdb_id: null,
+            kmdb_movie_seq: null,
+            runtime_minutes: outcome.movie.runtimeMinutes ?? null,
+            certification: outcome.movie.certification ?? null,
+          }
+          if (!movies.includes(movie)) movies.push(movie)
+          const result = { movie }
+          cache?.set(cacheKey, result)
+          rememberProviderMovieAlias(candidate, movie, providerMovieAliases)
+          return result
+        }
+      }
+    } catch {
+      // KOBIS 실패는 무시 — 매칭 실패로 남기고 파이프라인은 계속 돈다
     }
-  } catch {
-    // 씨네21 실패는 무시
   }
 
   const result = { movie: undefined, reason: `영화 매칭 실패: ${candidate.movieTitle}` }
   cache?.set(cacheKey, result)
   return result
-}
-
-function isYearMatch(movieYear: number | null | undefined, expectedYear?: number) {
-  if (movieYear == null || expectedYear == null) return false
-  // ±2: movies.year는 제작연도, 크롤 release_year는 국내 개봉연도라 1~2년 시차가 흔함
-  // (예: 사무라이 타임슬리퍼 — 제작 2024, 국내 개봉 2026)
-  return Math.abs(movieYear - expectedYear) <= 2
 }
 
 // 후보가 여러 개면 개봉연도가 맞는 것을 우선한다. 후보가 1개뿐이고 연도가 어긋나면
@@ -1407,6 +1437,9 @@ function extractProviderMovieKey(rawText: string) {
   }
 }
 
+// 판정 규칙은 externalMovieMatch로 옮겼다 — 기존 import 경로(./store)를 깨지 않게 다시 내보낸다
+export { pickRereleaseExternalMovie }
+
 /**
  * "데미트리우스 (1954)" → 1954. 제목 끝 괄호 연도만 인정한다.
  * 연도 뒤에 화질·판본 꼬리표가 더 붙은 "워킹 걸 (1988) (4K)"도 꼬리표를 떼고 본다.
@@ -1491,141 +1524,9 @@ export function candidateMovieTitleCandidates(title: string) {
   return Array.from(new Set(variants.filter((v): v is string => Boolean(v))))
 }
 
-// 후보가 여러 개면 개봉연도가 맞는 것을 우선한다. 후보가 1개뿐이고 연도가 어긋나면
-// 동명이인 영화로 보고 매칭을 보류해 다음 단계로 넘긴다.
-// 후보가 2개 이상인데 연도 정보가 없으면 어느 쪽인지 가릴 수 없으므로 보류한다.
-function pickExternalMovieMatch(matches: AdminExternalMovie[], expectedYear?: number, identity?: ListingIdentity) {
-  if (matches.length === 0) return undefined
-  // pickMovieMatch와 같은 이유로 상영 시간이 먼저 — KMDb는 동명 단편이 흔하다(최종면접 2012·2021·2026)
-  const byRuntime = identity && pickByRuntime(matches, identity)
-  if (byRuntime) return byRuntime
-  if (matches.length === 1) {
-    const only = matches[0]
-    if (expectedYear != null && !isYearMatch(only.year, expectedYear)) return undefined
-    return only
-  }
-  return matches.find((movie) => isYearMatch(movie.year, expectedYear))
-}
-
-function exactExternalTitleMatches(title: string, movies: AdminExternalMovie[]) {
-  const normalizedTitle = normalizeMatchText(title)
-  const looseTitle = normalizeLooseMovieTitle(title)
-  return movies.filter((movie) =>
-    normalizeMatchText(movie.title) === normalizedTitle ||
-    (movie.originalTitle ? normalizeMatchText(movie.originalTitle) === normalizedTitle : false) ||
-    normalizeLooseMovieTitle(movie.title) === looseTitle ||
-    (movie.originalTitle ? normalizeLooseMovieTitle(movie.originalTitle) === looseTitle : false),
-  )
-}
-
-// 재상영 판정. 크롤 release_year는 재개봉 연도라 고전은 제작연도와 수십 년 벌어진다
-// (사탄탱고 1994 → 2026). ±2 연도 검사에 걸려 동명이인으로 버려지던 경우를 구제한다.
-// KMDB에 같은 제목이 딱 한 편이고 그게 기대 연도보다 오래됐으면 동명 신작이 아니라 재상영으로 본다.
-// 같은 제목이 여러 편이면(파멸 1961·1970·1988) 어느 쪽인지 가릴 수 없으니 사람 확인으로 넘긴다.
-export function pickRereleaseExternalMovie(title: string, movies: AdminExternalMovie[], expectedYear?: number) {
-  if (expectedYear == null) return undefined
-  const exactMatches = exactExternalTitleMatches(title, movies)
-  if (exactMatches.length !== 1) return undefined
-  const only = exactMatches[0]
-  if (only.year == null || only.year >= expectedYear) return undefined
-  return only
-}
-
-function pickExactExternalMovie(title: string, movies: AdminExternalMovie[], expectedYear?: number, identity?: ListingIdentity) {
-  const normalizedTitle = normalizeMatchText(title)
-  const looseTitle = normalizeLooseMovieTitle(title)
-
-  // 1순위: 정규화 exact match
-  const exactMatches = exactExternalTitleMatches(title, movies)
-  const exact = pickExternalMovieMatch(exactMatches, expectedYear, identity)
-  if (exact) return exact
-
-  // 2순위: 띄어쓰기/조사 차이 정도의 근접 제목만 허용한다.
-  const fuzzyMatches = movies.filter((movie) => {
-    const candidates = [movie.title, movie.originalTitle].filter((value): value is string => Boolean(value))
-    return candidates.some((candidate) => {
-      const current = normalizeLooseMovieTitle(candidate)
-      return current.length >= 6 && looseTitle.length >= 6 && titleSimilarity(current, looseTitle) >= 0.88
-    })
-  })
-  const fuzzy = pickExternalMovieMatch(fuzzyMatches, expectedYear, identity)
-  if (fuzzy) return fuzzy
-
-  // 3순위: 충분히 긴 검색어에 한해 부분 일치. 짧은 제목은 오매칭 위험이 커서 제외한다.
-  if (normalizedTitle.length < 5) return undefined
-  const partialMatches = movies.filter((movie) => {
-    const t = normalizeMatchText(movie.title)
-    const original = movie.originalTitle ? normalizeMatchText(movie.originalTitle) : ''
-    return t.includes(normalizedTitle) ||
-      normalizedTitle.includes(t) ||
-      (original.length >= 5 && (original.includes(normalizedTitle) || normalizedTitle.includes(original)))
-  })
-  return pickExternalMovieMatch(partialMatches, expectedYear, identity)
-}
-
 function movieResolutionCacheKey(titles: string[], expectedYear?: number) {
   const base = titles.map(normalizeLooseMovieTitle).filter(Boolean).join('|')
   return expectedYear != null ? `${base}#${expectedYear}` : base
-}
-
-async function searchAndImportCine21(
-  title: string,
-  supabase: ReturnType<typeof createSupabaseAdminClient>,
-): Promise<{ id: string; title: string; kmdb_id: string; kmdb_movie_seq: string } | null> {
-  const cleanText = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-
-  // 씨네21 검색
-  const searchRes = await fetch(
-    `https://cine21.com/search/result/?q=${encodeURIComponent(title)}`,
-    { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' }, signal: AbortSignal.timeout(8000) },
-  )
-  const searchHtml = await searchRes.text()
-  const movieIds = [...searchHtml.matchAll(/movie_id=(\d+)/g)].map(m => m[1])
-  const movieId = movieIds[0]
-  if (!movieId) return null
-
-  // 상세 페이지
-  const detailRes = await fetch(
-    `https://cine21.com/movie/info/?movie_id=${movieId}`,
-    { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' }, signal: AbortSignal.timeout(8000) },
-  )
-  const html = await detailRes.text()
-
-  const parsedTitle = html.match(/영화 \[(.+?)\]/)?.[1]?.trim()
-  if (!parsedTitle) return null
-
-  // 이름 정규화 비교
-  // 부분 일치는 충분히 긴 검색어에 한해 허용 — 짧은 제목("탑" 등)은 무관한 영화에 포함되어 오매칭될 위험이 크다.
-  const normalize = (s: string) => s.replace(/\s+/g, '').toLowerCase()
-  const normalizedTitle = normalize(title)
-  const normalizedParsed = normalize(parsedTitle)
-  const isMatch = normalizedTitle === normalizedParsed ||
-    (normalizedTitle.length >= 5 && (normalizedParsed.includes(normalizedTitle) || normalizedTitle.includes(normalizedParsed)))
-  if (!isMatch) return null
-
-  const directors = [...html.matchAll(/감독<\/p>[\s\S]{0,400}?<a[^>]+>([^<]+)<\/a>/g)]
-    .map(m => m[1].trim()).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i)
-  const genreBlock = html.match(/장르<\/p>\s*([\s\S]{0,200}?)<\/li>/)?.[1] ?? ''
-  const genres = cleanText(genreBlock).split(/[,，]/).map(s => s.trim()).filter(Boolean)
-  const nationBlock = html.match(/국가<\/p>\s*([\s\S]{0,100}?)<\/li>/)?.[1] ?? ''
-  const nations = cleanText(nationBlock).split(/[,，]/).map(s => s.trim()).filter(Boolean)
-  // cine21 페이지 개편으로 "제작연도" 표기 사라짐 — "개봉" 날짜에서 연도 추출
-  const yearMatch = html.match(/개봉<\/p>\s*(\d{4})-\d{2}-\d{2}/)
-  const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear()
-
-  const { data: existing } = await supabase.from('movies').select('id, title').eq('title', parsedTitle).maybeSingle()
-  if (existing) return { id: existing.id as string, title: parsedTitle, kmdb_id: '', kmdb_movie_seq: '' }
-
-  const { data, error } = await supabase.from('movies').insert({
-    title: parsedTitle,
-    director: directors,
-    genre: genres,
-    nation: nations[0] ?? null,
-    year,
-  }).select('id').single()
-  if (error || !data) return null
-
-  return { id: data.id as string, title: parsedTitle, kmdb_id: '', kmdb_movie_seq: '' }
 }
 
 function showtimeRowFromCandidate(
@@ -1672,31 +1573,6 @@ function stripKnownProgramPrefix(value: string) {
   return value
     .replace(/^(?:다양한\s*시선|지역영화상영회|메이드\s*인\s*광주|넥스트\s*웨이브|한국\s*단편\s*쇼케이스\s*\d*|수요단편극장)\s*[:：]\s*/i, '')
     .trim()
-}
-
-function titleSimilarity(a: string, b: string) {
-  if (a === b) return 1
-  const distance = levenshteinDistance(a, b)
-  return 1 - distance / Math.max(a.length, b.length)
-}
-
-function levenshteinDistance(a: string, b: string) {
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index)
-
-  for (let i = 0; i < a.length; i++) {
-    let northwest = previous[0]
-    previous[0] = i + 1
-
-    for (let j = 0; j < b.length; j++) {
-      const deletion = previous[j + 1] + 1
-      const insertion = previous[j] + 1
-      const substitution = northwest + (a[i] === b[j] ? 0 : 1)
-      northwest = previous[j + 1]
-      previous[j + 1] = Math.min(deletion, insertion, substitution)
-    }
-  }
-
-  return previous[b.length]
 }
 
 function isMissingUpdatedAtTriggerError(message: string) {

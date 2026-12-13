@@ -1,9 +1,8 @@
 import type { KobisDailyBoxOffice, KobisFetchJson, KobisMovieMatch } from './types'
-
-const KOBIS_BASE = 'https://www.kobis.or.kr/kobisopenapi/webservice/rest'
+import { KOBIS_BASE, KOBIS_TIMEOUT_MS } from './client'
 
 async function defaultFetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+  const res = await fetch(url, { signal: AbortSignal.timeout(KOBIS_TIMEOUT_MS) })
   if (!res.ok) throw new Error(`KOBIS API ${res.status}: ${url}`)
   return res.json()
 }
