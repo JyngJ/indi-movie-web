@@ -18,6 +18,14 @@ describe('shouldSkipOgCard', () => {
     expect(shouldSkipOgCard(META_WEBINDEXER)).toBe(true)
     expect(shouldSkipOgCard(SEMRUSH)).toBe(true)
     expect(shouldSkipOgCard(AHREFS)).toBe(true)
+    for (const ua of [
+      'Mozilla/5.0 (compatible; SiteAuditBot/0.97; +http://www.semrush.com/bot.html)',
+      'rogerbot/1.2 (https://moz.com/help/guides/moz-procedures/what-is-rogerbot, rogerbot-crawler+aardwolf@moz.com)',
+      'serpstatbot/2.1 (advanced backlink tracking bot; https://serpstatbot.com/; abuse@serpstatbot.com)',
+      'Mozilla/5.0 (compatible; MegaIndex.ru/2.0; +http://megaindex.com/crawler)',
+    ]) {
+      expect(shouldSkipOgCard(ua)).toBe(true)
+    }
   })
 
   it('링크 미리보기 봇과 검색엔진에는 카드를 그려 준다', () => {

@@ -17,7 +17,18 @@
  * Slackbot · TelegramBot · LinkedInBot · WhatsApp)과 검색엔진은 여기에 넣지 않는다 — 공유 미리보기와
  * 검색 결과 썸네일이 깨진다.
  */
-const OG_SKIP_PATTERN = /meta-webindexer|semrushbot|ahrefsbot|mj12bot|dotbot|dataforseobot|blexbot|barkrowler|bytespider|gptbot|claudebot|ccbot/i
+const OG_SKIP_PATTERN = new RegExp(
+  [
+    'meta-webindexer',
+    // SEO 분석 도구 — robots.ts의 같은 그룹과 맞춘다
+    'semrushbot', 'siteauditbot', 'splitsignalbot', 'ahrefsbot', 'ahrefssiteaudit', 'rogerbot',
+    'dotbot', 'mj12bot', 'dataforseobot', 'serpstatbot', 'seranking', 'blexbot', 'barkrowler',
+    'megaindex', 'linkdexbot', 'seokicks',
+    // 학습 전용 크롤러
+    'bytespider', 'gptbot', 'claudebot', 'ccbot',
+  ].join('|'),
+  'i',
+)
 
 export function shouldSkipOgCard(userAgent: string | null | undefined): boolean {
   if (!userAgent) return false
@@ -38,8 +49,8 @@ const CRAWLER_PATTERN = new RegExp(
     'googlebot', 'google-inspectiontool', 'storebot-google', 'mediapartners-google', 'adsbot-google',
     'google-read-aloud', 'googleother', 'bingbot', 'bingpreview', 'yeti', 'daum', 'applebot',
     'yandex', 'baiduspider', 'duckduckbot', 'meta-webindexer', 'meta-externalagent',
-    'meta-externalads', 'facebookexternalhit', 'semrushbot', 'ahrefsbot', 'petalbot',
-    'mj12bot', 'dotbot', 'gptbot', 'oai-searchbot', 'claudebot', 'claude-searchbot',
+    'meta-externalads', 'facebookexternalhit', 'semrushbot', 'siteauditbot', 'ahrefsbot',
+    'ahrefssiteaudit', 'rogerbot', 'serpstatbot', 'petalbot', 'mj12bot', 'dotbot', 'gptbot', 'oai-searchbot', 'claudebot', 'claude-searchbot',
     'perplexitybot', 'bytespider', 'amazonbot', 'ccbot', 'headlesschrome', 'chrome-lighthouse',
   ].join('|'),
   'i',
