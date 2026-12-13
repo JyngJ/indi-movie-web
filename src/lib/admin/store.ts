@@ -19,7 +19,8 @@ import type {
 } from '@/types/admin'
 import { searchKmdbMovies } from '@/lib/admin/kmdb'
 import { pickKmdbAlternatives } from '@/lib/admin/kmdbAlternatives'
-import { listingIdentity, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
+import { confirmsRereleaseByRuntime, listingIdentity, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
+import { stripEditionSuffix, stripTrailingPunctuation } from '@/lib/admin/titleEdition'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { chunk, dedupeByKey, isMatchUnchanged, isMissingRpcError } from '@/lib/crawl/bulkWrites'
 import { selectAutoMatchCandidates, summarizeAutoMatchOutcomes } from '@/lib/crawl/autoMatchSummary'
@@ -1328,7 +1329,11 @@ function pickMovieMatch(matches: MovieRow[], expectedYear?: number, identity?: L
   if (byRuntime) return byRuntime
   if (matches.length === 1) {
     const only = matches[0]
-    if (expectedYear != null && only.year != null && !isYearMatch(only.year, expectedYear)) return undefined
+    if (expectedYear != null && only.year != null && !isYearMatch(only.year, expectedYear)) {
+      // 연도만 어긋난 단일 후보 — 상영 시간까지 맞는 재상영이면 받아들인다(근거: confirmsRereleaseByRuntime 주석)
+      if (identity && confirmsRereleaseByRuntime({ ...movieIdentity(only), year: only.year }, identity, expectedYear)) return only
+      return undefined
+    }
     return only
   }
   const yearMatch = matches.find((movie) => isYearMatch(movie.year, expectedYear))
@@ -1340,7 +1345,7 @@ function movieIdentity(movie: MovieRow) {
   return { runtimeMinutes: movie.runtime_minutes, certification: movie.certification }
 }
 
-function resolveMovieByTitle(title: string, movies: MovieRow[], expectedYear?: number, identity?: ListingIdentity): MovieRow | MovieRow[] | undefined {
+export function resolveMovieByTitle(title: string, movies: MovieRow[], expectedYear?: number, identity?: ListingIdentity): MovieRow | MovieRow[] | undefined {
   const exactMatches = movies.filter((movie) => movie.title.trim() === title.trim())
   const exact = pickMovieMatch(exactMatches, expectedYear, identity)
   if (exact) return exact
@@ -1402,9 +1407,12 @@ function extractProviderMovieKey(rawText: string) {
   }
 }
 
-/** "데미트리우스 (1954)" → 1954. 제목 끝 괄호 연도만 인정한다. */
+/**
+ * "데미트리우스 (1954)" → 1954. 제목 끝 괄호 연도만 인정한다.
+ * 연도 뒤에 화질·판본 꼬리표가 더 붙은 "워킹 걸 (1988) (4K)"도 꼬리표를 떼고 본다.
+ */
 export function extractTitleYear(title: string): number | undefined {
-  const m = title.trim().match(/\((\d{4})\)\s*$/)
+  const m = stripEditionSuffix(title).match(/\((\d{4})\)\s*$/)
   if (!m) return undefined
   const year = Number(m[1])
   return year >= 1888 && year <= 2100 ? year : undefined
@@ -1433,6 +1441,12 @@ export function candidateMovieTitleCandidates(title: string) {
   const beforeAnyParen = base.includes('(') ? base.replace(/\s*\(.*$/, '').trim() : base
   // 선행 괄호 토큰 제거: "(더빙)토이 스토리 5" → "토이 스토리 5" (더빙/자막/리플레이 등)
   const afterLeadingParen = base.replace(/^\s*[(\[][^)\]]{1,12}[)\]]\s*/, '').trim()
+  // 판본·화질 꼬리표 제거: "행잉록에서의 소풍: 디렉터스 컷" → "행잉록에서의 소풍",
+  // "워킹 걸 (1988) (4K)" → "워킹 걸 (1988)" → "워킹 걸". 원제가 먼저 시도되고 판정 규칙은 그대로다.
+  const withoutEdition = stripEditionSuffix(decoratedBase)
+  const withoutEditionYear = withoutEdition.replace(/\s*\(\d{4}\)\s*$/, '').trim()
+  // 검색어 문장부호: "베헤모스!" → "베헤모스" (KMDb 검색어용. 대조 정규화는 원래 문장부호를 무시한다)
+  const withoutTrailingPunctuation = stripTrailingPunctuation(base)
 
   const variants = [
     base,
@@ -1464,6 +1478,11 @@ export function candidateMovieTitleCandidates(title: string) {
     // 미지의 괄호 내용 포함 trailing 괄호 전체 제거
     beforeAnyParen !== base && beforeAnyParen !== decoratedBase ? beforeAnyParen : undefined,
     beforeAnyParen !== base && beforeAnyParen !== decoratedBase ? stripMovieTitleDecorations(beforeAnyParen) : undefined,
+    // 판본·화질 꼬리표 제거(+ 그 뒤 연도 괄호 제거)
+    withoutEdition !== decoratedBase ? withoutEdition : undefined,
+    withoutEditionYear !== withoutEdition ? withoutEditionYear : undefined,
+    // 끝 문장부호 제거 — 검색어 변형
+    withoutTrailingPunctuation !== base ? withoutTrailingPunctuation : undefined,
     // 더블 피처: + 앞/뒤 각 영화 제목
     ...(plusParts.length > 1 ? plusParts.flatMap((part) => [part, stripMovieTitleDecorations(part)]) : []),
     // 단편 묶음: 각 작품 제목도 후보로 둔다.
