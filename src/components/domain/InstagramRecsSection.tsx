@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import { posterImageSource } from '@/lib/media/imageUrl'
 import { SectionHeader, ScrollNavButton, IconButton, PosterChip } from '@/components/primitives'
 import { useSectionDwellTracking } from '@/hooks/useSectionDwellTracking'
 import { buildSectionAnalytics } from '@/lib/curation/sectionRuns'
@@ -184,7 +185,7 @@ function InstagramRecCard({
           연결 끊겨 이미지가 하나도 없으면 생략 */}
       {rec.targetType === 'movie' && moviesWithPoster.length === 1 && (
         <div style={{ ...singlePosterStyle, borderRadius: 8, overflow: 'hidden', boxShadow: '0 6px 20px rgba(0,0,0,0.35)' }}>
-          <Image src={moviesWithPoster[0].movie!.posterUrl!} alt={title} fill sizes="200px" style={{ objectFit: 'cover' }} />
+          <Image {...posterImageSource(moviesWithPoster[0].movie!.posterUrl!)} alt={title} fill sizes="200px" style={{ objectFit: 'cover' }} />
         </div>
       )}
 
@@ -211,7 +212,7 @@ function InstagramRecCard({
                   cursor: m.movieId ? 'pointer' : 'default',
                 }}
               >
-                <Image src={m.movie!.posterUrl!} alt={normalizeTitle(m.movie!.title)} fill sizes="120px" style={{ objectFit: 'cover' }} />
+                <Image {...posterImageSource(m.movie!.posterUrl!)} alt={normalizeTitle(m.movie!.title)} fill sizes="120px" style={{ objectFit: 'cover' }} />
               </div>
             ))}
           </div>

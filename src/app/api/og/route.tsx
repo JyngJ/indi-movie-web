@@ -1,6 +1,7 @@
 import { renderMovieOg, renderTheaterOg, renderDirectorOg } from '@/lib/og/cards'
 import { enforceRateLimit } from '@/lib/rateLimit/guard'
 import { RATE_LIMIT_POLICIES } from '@/lib/rateLimit/policies'
+import { shouldSkipOgCard } from '@/lib/http/crawlerUserAgent'
 
 /* 공유 미리보기(OG) 카드 라우트.
  *
@@ -19,6 +20,14 @@ function badRequest(message: string) {
 }
 
 export async function GET(request: Request) {
+  /* 미리보기를 만들지 않는 색인·SEO 봇은 그리지 않는다 — 카드 한 장이 수백 ms CPU다.
+   * rate limit(Supabase 조회)보다 먼저 거른다. no-store라 CDN에 남지 않으므로, 같은 URL을
+   * 사람·미리보기 봇이 부르면 정상 카드가 그려지고 캐시된다(그 뒤로는 이 봇도 캐시를 받는다).
+   * 2026-12 실측 근거는 lib/http/crawlerUserAgent.ts. */
+  if (shouldSkipOgCard(request.headers.get('user-agent'))) {
+    return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } })
+  }
+
   const limited = await enforceRateLimit(request, RATE_LIMIT_POLICIES.ogCards)
   if (limited) return limited
 

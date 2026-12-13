@@ -10,6 +10,7 @@ import { DetailKeyPanel } from '@/components/navigation/DetailKeyPanel'
 import { FavoriteActionButton } from '@/components/domain/favorites/FavoriteActionRow'
 import { GLOBAL_NAV_DESKTOP_WIDTH } from '@/components/navigation/GlobalNav'
 import Image from 'next/image'
+import { posterImageSource } from '@/lib/media/imageUrl'
 import { useTheaterShowtimes, useTheaterAllMovies } from '@/lib/supabase/queries'
 import { snapshotUpdatedAt } from '@/lib/catalog/ssrSnapshot'
 import type { TheaterInitialShowtimes } from '@/lib/catalog/getTheaterShowtimesCached'
@@ -155,7 +156,7 @@ function MovieShowtimeCard({
         {/* 포스터 */}
         <div style={{ width: posterW, height: posterH, borderRadius: 8, overflow: 'hidden', flexShrink: 0, position: 'relative', backgroundColor: 'var(--color-surface-raised)' }}>
           {movie.posterUrl ? (
-            <Image src={movie.posterUrl} alt={movie.title} fill sizes={`${posterW}px`} style={{ objectFit: 'cover' }} />
+            <Image {...posterImageSource(movie.posterUrl)} alt={movie.title} fill sizes={`${posterW}px`} style={{ objectFit: 'cover' }} />
           ) : (
             <div style={{ width: '100%', height: '100%', background: 'var(--color-neutral-800)' }} />
           )}

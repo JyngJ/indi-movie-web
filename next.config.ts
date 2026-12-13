@@ -121,6 +121,15 @@ const nextConfig: NextConfig = {
     const detail = 'public, s-maxage=21600, stale-while-revalidate=86400'
     // 지역 페이지는 극장 목록이 본문이라 훨씬 느리게 변한다.
     const area = 'public, s-maxage=1800, stale-while-revalidate=86400'
+    // 한글 경로(지역·감독)는 generateStaticParams를 못 써서(캐시 태그 헤더의 raw 한글로 500)
+    // 매 요청 렌더되는 동적 페이지다. 이때 Next가 응답에 `private, no-cache, no-store`를 박는데,
+    // Vercel 문서상 next.config 헤더는 함수 응답 헤더에 덮인다 — 위 `area` 값은 운영에서
+    // 한 번도 적용되지 않았다(2026-12-13 /films/area/서울 응답 실측: private + MISS).
+    // 함수가 내보내지 않는 Vercel-CDN-Cache-Control은 덮이지 않으므로 CDN 수명은 이쪽으로 준다.
+    // 브라우저용 Cache-Control은 그대로 private이라 사용자 기기엔 남지 않는다.
+    // 30분: 크롤 직후 태그 무효화(/api/revalidate)가 이 CDN 사본은 못 지우므로, 시간표 반영
+    // 지연을 공개 API(SHOWTIME_API_CACHE)와 같은 30분 안으로 묶는다.
+    const koreanPathCdn = 'max-age=1800, stale-while-revalidate=86400'
     const staticLong = 'public, max-age=31536000, immutable'
     const staticWeek = 'public, max-age=604800, stale-while-revalidate=86400'
     return [
@@ -134,7 +143,16 @@ const nextConfig: NextConfig = {
       { source: '/films/movie/:id', headers: [{ key: 'Cache-Control', value: detail }] },
       { source: '/films/theater/:id', headers: [{ key: 'Cache-Control', value: detail }] },
       { source: '/films/theater/:id/s/:showtimeId', headers: [{ key: 'Cache-Control', value: detail }] },
-      { source: '/films/area/:region', headers: [{ key: 'Cache-Control', value: area }] },
+      {
+        source: '/films/area/:region',
+        headers: [
+          { key: 'Cache-Control', value: area },
+          { key: 'Vercel-CDN-Cache-Control', value: koreanPathCdn },
+        ],
+      },
+      // 감독 상세 — 헤더 목록에서 빠져 있어 매 방문이 함수 렌더였다(2026-12 한 주 MISS 1,912건,
+      // 30일 Active CPU 500초). 서버에서 쿠키·세션을 읽지 않아 응답이 전 사용자 동일하다.
+      { source: '/films/director/:name', headers: [{ key: 'Vercel-CDN-Cache-Control', value: koreanPathCdn }] },
       // public/ 파일은 Next 기본값이 max-age=0이라 브라우저가 화면마다 다시 받는다.
       // 12시간 CDN 요청 상위에 파비콘(/squarelogo.svg 1.2K)·KIMM 폰트(515회·143MB)·
       // 404 일러스트가 올라 있었다(2026-10). 파일 이름에 해시가 없으므로 내용을 바꿀 땐

@@ -16,6 +16,7 @@ import { ShowtimeCell } from '@/components/domain/ShowtimeCell'
 import { getPrevPathname, getLastFilmsListPathname, GLOBAL_NAV_DESKTOP_WIDTH } from '@/components/navigation/GlobalNav'
 import { isFilmsPath } from '@/lib/navigation/filmsPath'
 import Image from 'next/image'
+import { posterImageSource } from '@/lib/media/imageUrl'
 import { useMovieTheaterShowtimes, useDirectorProfile } from '@/lib/supabase/queries'
 import { useFavorites } from '@/hooks/useFavorites'
 import type { MovieDetail, MovieTheaterEntry } from '@/lib/supabase/queries'
@@ -416,7 +417,7 @@ export function MovieDetailClient({ movie, initialShowtimes, initialSelection, s
       {/* 포스터 */}
       <div style={{ flexShrink: 0, position: 'relative', width: isDesktop ? 200 : 100, height: isDesktop ? 300 : 150 }}>
         {movie.posterUrl ? (
-          <Image src={movie.posterUrl} alt={`${movie.title} 포스터`} fill priority sizes={isDesktop ? '200px' : '100px'} style={{ borderRadius: 'var(--radius-poster)', objectFit: 'cover', boxShadow: 'inset 0 0 0 1px var(--comp-poster-border)' }} />
+          <Image {...posterImageSource(movie.posterUrl)} alt={`${movie.title} 포스터`} fill priority sizes={isDesktop ? '200px' : '100px'} style={{ borderRadius: 'var(--radius-poster)', objectFit: 'cover', boxShadow: 'inset 0 0 0 1px var(--comp-poster-border)' }} />
         ) : (
           <div style={{ width: '100%', height: '100%', borderRadius: 'var(--radius-poster)', background: 'var(--color-neutral-800)' }} />
         )}
