@@ -2,6 +2,8 @@
 // 문화인(moonhwain) /reservation/01.html 시간표 — 날짜·회차 추출 (순수 함수)
 // ================================
 
+import { CrawlNotice, NO_OPEN_SESSIONS_PREFIX } from '@/lib/crawl/crawlNotice'
+
 /*
  * 2026-11-24 전주 시네마타운(jcinema.moonhwain.net:451) 실제 마크업(운영자 추출):
  *
@@ -53,6 +55,40 @@ export function parseMoonhwainReservationDates(html: string, todayIso: string): 
 /** 시간표 표에 예매 링크(wRsvMovie) 회차가 하나라도 있는지 — 날짜 칸 없이 오늘 표만 그린 화면 대비 */
 export function hasMoonhwainSessions(html: string) {
   return /javascript:wRsvMovie\(/.test(html)
+}
+
+/**
+ * 날짜 칸(`div.day`)이 정상으로 그려졌는지 — 칸 안(`<span>`이든 `<a>`든)에 title="YYYY-MM-DD"가 있는 칸이 하나라도 있으면 참.
+ * 링크 유무는 보지 않는다. "예매 화면은 멀쩡한데 열린 날짜가 0개"(편성 공백)와
+ * "마크업이 바뀌어 날짜를 못 읽음"(오류·404·구조 변경)을 가르는 단서다.
+ */
+export function hasMoonhwainDayCells(html: string) {
+  for (const cell of html.matchAll(DAY_CELL)) {
+    if (/title="\d{4}-\d{2}-\d{2}"/.test(cell[1])) return true
+  }
+  return false
+}
+
+export const MOONHWAIN_NO_OPEN_DATES_NOTICE =
+  `${NO_OPEN_SESSIONS_PREFIX}문화인 예매 화면에 열린 상영 날짜가 없어요 — 극장 등록은 그대로예요`
+
+/**
+ * /reservation/01.html 첫 화면에서 수집할 날짜를 정한다.
+ *
+ * 1. 날짜 칸의 링크(예매 열린 날) → 그 날짜들
+ * 2. 링크는 없지만 오늘 표에 예매 회차(wRsvMovie)가 있다 → 오늘
+ * 3. 날짜 칸은 정상인데 전부 `<span>`(열린 날 0개) → CrawlNotice('no-open-sessions') — 편성 공백, 수집 완료(0건)
+ * 4. 날짜 칸도 회차도 없다 → Error — 마크업 변경·오류 페이지 의심
+ *
+ * 2026-12-14 동리시네마(gccinema): 200 응답에 날짜 칸 31개가 모두 span, 시간표 tbody 행 0개,
+ * /movie/01.html "현재상영중인 영화가 없습니다." — 극장이 실제로 비어 있었는데 4번 오류로 올라갔다.
+ */
+export function resolveMoonhwainReservationDates(html: string, todayIso: string, scheduleUrl: string): string[] {
+  const linkedDates = parseMoonhwainReservationDates(html, todayIso)
+  if (linkedDates.length > 0) return linkedDates
+  if (hasMoonhwainSessions(html)) return [todayIso]
+  if (hasMoonhwainDayCells(html)) throw new CrawlNotice('no-open-sessions', MOONHWAIN_NO_OPEN_DATES_NOTICE)
+  throw new Error(`moonhwain 상영 날짜를 찾지 못했습니다: ${scheduleUrl}`)
 }
 
 function htmlToText(value: string) {

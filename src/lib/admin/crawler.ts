@@ -51,8 +51,8 @@ import { crawlDonggumcBoard } from './crawler/donggumc'
 import { parseCineQMovieTable, toCineQPlayDate } from './crawler/cineq'
 import { listingDatesForShowtimes } from './crawler/showDateTime'
 import { parseDrfaCalendar } from './crawler/drfa'
-import { parseMoonhwainTimeTableDates, parseMoonhwainTimeTableDay } from './crawler/moonhwainTimeTable'
-import { hasMoonhwainSessions, parseMoonhwainReservationDates, parseMoonhwainReservationDay } from './crawler/moonhwainReservation'
+import { parseMoonhwainTimeTableDay, resolveMoonhwainTimeTableDates } from './crawler/moonhwainTimeTable'
+import { parseMoonhwainReservationDay, resolveMoonhwainReservationDates } from './crawler/moonhwainReservation'
 import { scanDtryxDates } from './crawler/dtryxScan'
 import { CrawlNotice, NO_OPEN_SESSIONS_PREFIX } from '@/lib/crawl/crawlNotice'
 import { inferCalendarDate, toKstIsoDate } from '@/lib/date'
@@ -924,13 +924,8 @@ async function crawlMoonhwain(sourceUrl: string, context: ParseContext) {
   // 날짜 칸 마크업은 극장·시기마다 다르다 — ss_date 링크를 모두 모으는 쪽으로 바꿨다(moonhwainReservation.ts)
   // 크론이 05시 KST(전날 20시 UTC)에 돌므로 UTC 날짜(todayIsoDate)를 쓰면 하루 밀린다
   const today = toKstIsoDate(new Date())
-  const linkedDates = parseMoonhwainReservationDates(indexHtml, today)
-  // 날짜 링크 없이 오늘 표만 그린 화면이면 오늘을 읽는다. 쿼리 없는 첫 화면이 곧 오늘 시간표다
-  const availableDates = (linkedDates.length === 0 && hasMoonhwainSessions(indexHtml) ? [today] : linkedDates).slice(0, 14)
-
-  if (availableDates.length === 0) {
-    throw new Error(`moonhwain 상영 날짜를 찾지 못했습니다: ${scheduleBase}`)
-  }
+  // 링크 날짜 → (없으면) 오늘 표의 회차 → (날짜 칸만 있고 열린 날 0개면) 열린 회차 없음 안내 → 그 밖은 구조 변경 의심 오류
+  const availableDates = resolveMoonhwainReservationDates(indexHtml, today, scheduleBase).slice(0, 14)
 
   const tasks = availableDates.map((date) => async () => {
     // ss_date 없는 첫 화면이 곧 오늘 표다(2026-11-24 전주 시네마타운 확인) — 오늘은 다시 요청하지 않는다
@@ -947,7 +942,8 @@ async function crawlMoonhwainTimeTable(sourceUrl: string, context: ParseContext)
   base.searchParams.delete('selDate')
   const bId = base.searchParams.get('b_id') ?? ''
   const indexHtml = await fetchSelfHosted(base.toString())
-  const dates = parseMoonhwainTimeTableDates(indexHtml).slice(0, 14)
+  // 선택 상자는 있는데 날짜 0개면 열린 회차 없음 안내(CrawlNotice)로 끝난다
+  const dates = resolveMoonhwainTimeTableDates(indexHtml).slice(0, 14)
   if (dates.length === 0) return []
   // 예매 창 주소는 시간표 화면의 wRsv()에 박혀 있다 — 극장마다 예매 도메인이 시간표 도메인과 다르다
   const bookingBase = indexHtml.match(/window\.open\(['"](https?:\/\/[^'"]+?)\/rsvc\/rsv_mv\.html/)?.[1] ?? base.origin
