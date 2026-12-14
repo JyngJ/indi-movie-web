@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getIndexableMovies } from '@/lib/seo/getIndexableMovies'
 import { getRegionFromCity, REGIONS } from '@/lib/regions'
-import { NEIGHBORHOODS, isInNeighborhood, neighborhoodPath } from '@/lib/seo/neighborhoods'
+import { neighborhoodPath, neighborhoodsWithTheaters } from '@/lib/seo/neighborhoods'
 import { festivalViewPath, listFestivalViews } from '@/lib/festival/festivalView'
 
 // 24h였던 걸 1h로 단축 — /theater/[id]와 동일한 주기. 빌드 시점에 조회가 일시적으로
@@ -96,8 +96,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }))
   // 동네 페이지도 극장이 하나라도 있는 곳만 — 없으면 notFound()다
-  const neighborhoodUrls: MetadataRoute.Sitemap = NEIGHBORHOODS
-    .filter((n) => theaters.some((t) => getRegionFromCity(t.city ?? '') === n.region && isInNeighborhood(t.address ?? '', n)))
+  const neighborhoodUrls: MetadataRoute.Sitemap = neighborhoodsWithTheaters(
+    theaters.map((t) => ({ region: getRegionFromCity(t.city ?? ''), address: t.address })),
+  )
     .map((n) => ({
       url: `${BASE_URL}${neighborhoodPath(n)}`,
       changeFrequency: 'daily' as const,

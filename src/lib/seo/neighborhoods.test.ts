@@ -7,6 +7,7 @@ import {
   filterTheaters,
   findNeighborhood,
   isInNeighborhood,
+  neighborhoodsWithTheaters,
   neighborhoodPath,
 } from './neighborhoods'
 
@@ -65,5 +66,12 @@ describe('동네 페이지', () => {
     expect(result.theaters.map((t) => t.theaterId)).toEqual(['a', 'c'])
     expect(result.showtimeCount).toBe(4)
     expect(result.movieCount).toBe(2)
+  })
+
+  it('극장이 있는 동네만 고른다 — 지역이 다르거나 구가 다르면 뺀다', () => {
+    expect(neighborhoodsWithTheaters([{ region: '서울', address: '서울 종로구 새문안로 68' }])).toEqual([gwanghwamun])
+    expect(neighborhoodsWithTheaters([{ region: '서울', address: '서울 중구 삼일대로 1' }])).toEqual([])
+    expect(neighborhoodsWithTheaters([{ region: '부산', address: '부산 종로구 가짜로 1' }])).toEqual([])
+    expect(neighborhoodsWithTheaters([{ region: '서울', address: null }])).toEqual([])
   })
 })
