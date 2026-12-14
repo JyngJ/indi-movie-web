@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { LoadingStatus } from '@/components/primitives'
 import { notFound } from 'next/navigation'
 import { getMovieDetail } from '@/lib/catalog/getMovieDetail'
+import { toMovieTitle } from '@/lib/seo/toMovieTitle'
 import { toMovieDescription } from '@/lib/seo/toMovieDescription'
 import { getMovieShowtimesForSsr } from '@/lib/catalog/getMovieShowtimesCached'
 import { getRegionFromAddress } from '@/lib/regions'
@@ -64,7 +65,7 @@ export async function generateMetadata({
   /* 영화 + 지역 검색("서울의 밤 상영관 서울")에 걸리게 극장마다의 지역을 함께 넘긴다 */
   const theaterRegions = [...new Map(showtimes.map((t) => [t.theaterName, getRegionFromAddress(t.theaterAddress)])).values()]
 
-  const title = `${movie.title} 상영시간표·예매 | 영화볼지도`
+  const title = toMovieTitle(movie.title, theaterNames.length)
   /* 설명은 감독·연도·국가·장르로 먼저 편을 특정한다 — 시놉시스가 없는 11%가
      예전엔 서로 똑같은 문장이 돼 네이버 "동일 설명문" 진단에 걸렸다. */
   const description = toMovieDescription({
