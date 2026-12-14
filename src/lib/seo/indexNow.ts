@@ -1,6 +1,7 @@
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { toKstIsoDate } from '@/lib/date'
 import { getRegionFromCity, REGIONS } from '@/lib/regions'
+import { neighborhoodPath, neighborhoodsWithTheaters } from './neighborhoods'
 
 /**
  * IndexNow — 바뀐 URL을 검색엔진에 직접 통보하는 프로토콜(Bing·Yandex·Naver 등이 지원).
@@ -48,7 +49,7 @@ export async function buildChangedUrls(): Promise<string[]> {
 
   const { data: rows } = await supabase
     .from('showtimes')
-    .select('theater_id,movie_id,theaters(city),movies(director)')
+    .select('theater_id,movie_id,theaters(city,address),movies(director)')
     .eq('is_active', true)
     .gte('show_date', today)
     .lte('show_date', endDate)
@@ -58,13 +59,18 @@ export async function buildChangedUrls(): Promise<string[]> {
   const movieIds = new Set<string>()
   const directors = new Set<string>()
   const regions = new Set<string>()
+  const theaterPlaces: { region: string; address: string | null }[] = []
 
   for (const row of rows ?? []) {
     if (row.theater_id) theaterIds.add(String(row.theater_id))
     if (row.movie_id) movieIds.add(String(row.movie_id))
 
-    const theater = row.theaters as unknown as { city?: string } | null
-    if (theater?.city) regions.add(getRegionFromCity(String(theater.city)))
+    const theater = row.theaters as unknown as { city?: string; address?: string | null } | null
+    if (theater?.city) {
+      const region = getRegionFromCity(String(theater.city))
+      regions.add(region)
+      theaterPlaces.push({ region, address: theater.address ?? null })
+    }
 
     const movie = row.movies as unknown as { director?: string[] | null } | null
     for (const d of movie?.director ?? []) if (d) directors.add(d)
@@ -76,6 +82,8 @@ export async function buildChangedUrls(): Promise<string[]> {
     `${origin}/`,
     `${origin}/map`,
     ...[...regions].filter((r) => knownRegions.has(r)).map((r) => `${origin}/films/area/${encodeURIComponent(r)}`),
+    // 동네 페이지(/films/area/서울/광화문-종로)도 그 동네 극장 회차가 바뀌면 같이 바뀐다
+    ...neighborhoodsWithTheaters(theaterPlaces).map((n) => `${origin}${neighborhoodPath(n)}`),
     ...[...theaterIds].map((id) => `${origin}/films/theater/${id}`),
     ...[...movieIds].map((id) => `${origin}/movie/${id}`),
     ...[...directors].map((d) => `${origin}/films/director/${encodeURIComponent(d)}`),

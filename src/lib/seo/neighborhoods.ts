@@ -68,3 +68,15 @@ export function filterAreaScreenings(data: AreaScreenings, n: Neighborhood): Are
   const showtimeCount = theaters.reduce((sum, t) => sum + t.movies.reduce((k, m) => k + m.times.length, 0), 0)
   return { date: data.date, theaters, showtimeCount, movieCount: movieIds.size }
 }
+
+/**
+ * 극장이 하나라도 있는 동네만 — 극장이 없는 동네 페이지는 notFound()라 sitemap·IndexNow에 실으면 404가 쌓인다.
+ * region은 호출부가 도시명에서 이미 가른 값(getRegionFromCity)을 넘긴다.
+ */
+export function neighborhoodsWithTheaters(
+  theaters: { region: string; address: string | null }[],
+): Neighborhood[] {
+  return NEIGHBORHOODS.filter((n) =>
+    theaters.some((t) => t.region === n.region && isInNeighborhood(t.address ?? '', n)),
+  )
+}
