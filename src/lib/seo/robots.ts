@@ -3,17 +3,22 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getIndexableMovies } from '@/lib/seo/getIndexableMovies'
 import { getReopenedMovies } from '@/lib/seo/getReopenedMovies'
 
+/*
+ * robots.txt 내용. 2026-12 다음(카카오) 웹마스터도구 소유권 인증 때문에 app/robots.ts(MetadataRoute)에서
+ * app/robots.txt/route.ts(텍스트 응답)로 옮겼다 — Next의 Robots 객체는 `#`로 시작하는 줄을 넣을 수 없는데,
+ * 다음은 HTML 파일·메타 태그가 아니라 robots.txt 하단의 `#DaumWebMasterTool:…` 줄로만 인증한다.
+ * 규칙은 그대로 이 객체로 만들고, 직렬화(serializeRobotsTxt)와 인증 줄 덧붙이기만 새로 한다.
+ */
+
 // movie sitemap은 generateSitemaps로 페이지네이션된다(/movie/sitemap/0.xml, 1.xml, …).
 // 정적 robots.txt에 0.xml만 하드코딩돼 있어 페이지가 늘면 뒤쪽 sitemap이 검색엔진에
 // 발견되지 않았다 — 영화 상세 상당수가 미색인. movie 수를 조회해 모든 페이지를 나열한다.
-export const revalidate = 3600
-
 // sitemap <loc>와 동일하게 raw 한글 도메인은 피하고 퓨니코드 사용.
 // (sitemap.ts / next.config.ts와 같은 이유 — 네이버 서치어드바이저 형식 거부 방지)
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.xn--hq1bv8o5phw2d7wt.com'
 const PAGE_SIZE = 1000
 
-export default async function robots(): Promise<MetadataRoute.Robots> {
+export async function buildRobots(): Promise<MetadataRoute.Robots> {
   // 영화 사이트맵과 같은 목록(상영 있는 영화 + 다시 연 영화)으로 페이지 수를 센다 — movie/sitemap.ts
   const movies = await getIndexableMovies(createSupabaseServerClient())
     .then(async (upcoming) => [...upcoming, ...(await getReopenedMovies(upcoming).catch(() => []))])
@@ -79,4 +84,34 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     ],
     sitemap: [`${BASE_URL}/sitemap.xml`, ...movieSitemaps],
   }
+}
+
+/**
+ * 다음 웹마스터도구 소유권 인증 줄. 비밀이 아니다 — robots.txt에 공개로 걸어야 인증되는 값이다.
+ * 2026-12-14 발급. 다시 발급받으면 이 값을 바꾼다. 지우면 다음 웹마스터도구 인증이 풀린다.
+ * 다음 검색 결과는 카카오톡 `#` 검색에도 쓰인다.
+ */
+export const DAUM_WEBMASTER_TOOL_LINE =
+  '#DaumWebMasterTool:d5ad84cd246fd21178d7e42ff29ff25b3074cdf3128369b0e081f8509d9d9ecb:1A5u7eMXIdHic+ydal5Maw=='
+
+const toArray = <T,>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value])
+
+/**
+ * Robots 객체 → robots.txt 본문. Next 내장 직렬화(resolveRobots)와 같은 꼴로 쓴다 —
+ * 그 함수는 공개 API가 아니라 내부 경로라 가져다 쓰지 않는다.
+ * extraLines는 맨 아래(사이트맵 뒤)에 붙인다. 다음 웹마스터도구가 "하단에 기입"을 요구한다.
+ */
+export function serializeRobotsTxt(robots: MetadataRoute.Robots, extraLines: string[] = []): string {
+  let content = ''
+  for (const rule of toArray(robots.rules)) {
+    for (const agent of toArray(rule.userAgent ?? '*')) content += `User-Agent: ${agent}\n`
+    for (const item of toArray(rule.allow)) content += `Allow: ${item}\n`
+    for (const item of toArray(rule.disallow)) content += `Disallow: ${item}\n`
+    if (rule.crawlDelay) content += `Crawl-delay: ${rule.crawlDelay}\n`
+    content += '\n'
+  }
+  if (robots.host) content += `Host: ${robots.host}\n`
+  for (const item of toArray(robots.sitemap)) content += `Sitemap: ${item}\n`
+  if (extraLines.length > 0) content += `\n${extraLines.join('\n')}\n`
+  return content
 }
