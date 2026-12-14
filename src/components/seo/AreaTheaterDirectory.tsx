@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { DistrictLink } from '@/lib/seo/neighborhoods'
 import { groupByDistrict, describeTheater, type TheaterProfile } from '@/lib/seo/theaterDirectory'
 
 /**
@@ -14,9 +15,12 @@ import { groupByDistrict, describeTheater, type TheaterProfile } from '@/lib/seo
 export function AreaTheaterDirectory({
   region,
   theaters,
+  districtLinks = {},
 }: {
   region: string
   theaters: TheaterProfile[]
+  /** 자치구 → 동네 페이지 경로. 있으면 구 소제목 아래에 그 동네 페이지로 가는 링크를 단다 */
+  districtLinks?: Record<string, DistrictLink>
 }) {
   if (theaters.length === 0) return null
 
@@ -65,6 +69,20 @@ export function AreaTheaterDirectory({
           >
             {group.district} 독립영화관 {group.theaters.length}곳
           </h3>
+          {districtLinks[group.district] && (
+            <Link
+              href={districtLinks[group.district].href}
+              style={{
+                display: 'inline-block',
+                margin: '0 0 var(--spacing-3)',
+                fontSize: 'var(--text-meta)',
+                fontWeight: 600,
+                color: 'var(--color-text-sub)',
+              }}
+            >
+              {districtLinks[group.district].name} 상영시간표 보기
+            </Link>
+          )}
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--spacing-3)' }}>
             {group.theaters.map((theater) => (
               <li key={theater.id}>

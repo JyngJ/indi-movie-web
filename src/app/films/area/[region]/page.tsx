@@ -8,6 +8,7 @@ import { getScreeningIndex } from '@/lib/seo/getScreeningIndex'
 import { getAreaScreenings } from '@/lib/seo/getAreaScreenings'
 import { AreaSeoContent } from '@/components/seo/AreaSeoContent'
 import { AreaTheaterDirectory } from '@/components/seo/AreaTheaterDirectory'
+import { districtLinksOf } from '@/lib/seo/neighborhoods'
 import { toTheaterProfiles, parseDistrict } from '@/lib/seo/theaterDirectory'
 import { toScreeningListSchema } from '@/lib/seo/toScreeningListSchema'
 import { toFaqSchema } from '@/lib/seo/toFaqSchema'
@@ -236,7 +237,7 @@ export default async function FilmsAreaPage({
 
         {showDirectory ? (
           /* 목록 의도 쿼리("서울 독립영화관")를 받는 본론 — 접지 않고 펼쳐 둔다 */
-          <AreaTheaterDirectory region={region} theaters={theaterProfiles} />
+          <AreaTheaterDirectory region={region} theaters={theaterProfiles} districtLinks={districtLinksOf(region)} />
         ) : (
         /* 목록 — 검색엔진 콘텐츠. 시각적으론 접어두고(details) DOM엔 항상 존재 */
         <details style={{
