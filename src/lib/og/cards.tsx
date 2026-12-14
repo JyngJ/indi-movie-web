@@ -3,7 +3,7 @@ import { readFile } from 'fs/promises'
 import path from 'path'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { addDaysIso, formatDateLabel, toKstIsoDate } from '@/lib/date'
-import { licensedImageUrl } from '@/lib/media/imageUrl'
+import { loadPosterDataUri } from './posterImage'
 import { pickTheaterCardFilms, THEATER_CARD_DAYS, type TheaterCardShowtimeRow } from './theaterCardFilms'
 import { isAlmostSoldOut, isSoldOut } from '@/lib/catalog/seatAvailability'
 
@@ -69,24 +69,8 @@ function theaterNameFontSize(name: string) {
   return Math.max(36, Math.min(60, Math.floor(THEATER_NAME_WIDTH / (longest * 1.05))))
 }
 
-/**
- * 포스터를 미리 받아 data URI로 넘긴다. satori에 URL을 그대로 주면 한 장만 실패해도
- * 카드 전체가 깨진다 — 극장 카드는 포스터가 셋이라 못 받은 장은 빼고 그린다.
- */
-async function loadPosterDataUri(url: string): Promise<string | null> {
-  // 언론사 포스터(image.cine21.com 등)는 광고 붙는 서비스에서 쓸 근거가 없다 — 허용 호스트만
-  const src = licensedImageUrl(url)
-  if (!src) return null
-  try {
-    const res = await fetch(src, { signal: AbortSignal.timeout(3000) })
-    if (!res.ok) return null
-    const type = res.headers.get('content-type') ?? 'image/jpeg'
-    if (!type.startsWith('image/')) return null
-    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`
-  } catch {
-    return null
-  }
-}
+/* 포스터는 satori에 URL로 넘기지 않는다 — 미리 받아 카드 크기의 JPEG data URI로 줄인다(posterImage.ts).
+   URL을 그대로 주면 한 장만 못 읽어도 카드 전체가 깨지고, 큰 원본은 렌더 한도(SVG 10MB)를 넘긴다. */
 
 /* 폰트(900KB)와 워드마크는 배포 동안 바뀌지 않는다. 카드마다 디스크에서 다시 읽고
    base64로 다시 굽던 것을 인스턴스당 한 번으로 줄인다(Fluid 인스턴스는 요청 사이에 재사용된다).
@@ -281,13 +265,16 @@ export async function renderMovieOg(id: string, showtimeId?: string) {
     showtimeId ? fetchShowtimeContext(showtimeId) : Promise.resolve(null),
   ])
 
-  const [fontBold, wordmark] = await Promise.all([loadKimmBold(), loadWordmarkDataUri()])
+  const [fontBold, wordmark, posterSrc] = await Promise.all([
+    loadKimmBold(),
+    loadWordmarkDataUri(),
+    loadPosterDataUri(data?.poster_url, POSTER),
+  ])
 
   const title = data?.title ?? '영화볼지도'
   const directors = (data?.director as string[] | null) ?? []
   const genres = (data?.genre as string[] | null) ?? []
   const year = data?.year ?? ''
-  const posterUrl = data?.poster_url ?? null
 
   return ogResponse(
     (
@@ -304,9 +291,9 @@ export async function renderMovieOg(id: string, showtimeId?: string) {
             backgroundColor: OG_COLOR.posterBg,
           }}
         >
-          {posterUrl && (
+          {posterSrc && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={posterUrl} alt="" width={POSTER.width} height={POSTER.height} style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
+            <img src={posterSrc} alt="" width={POSTER.width} height={POSTER.height} style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
           )}
         </div>
 
@@ -376,7 +363,7 @@ export async function renderTheaterOg(id: string, showtimeId?: string) {
   const name = data?.name ?? '영화볼지도'
   const address = data?.address ?? ''
   const films = pickTheaterCardFilms((rows ?? []) as unknown as TheaterCardShowtimeRow[])
-  const loaded = await Promise.all(films.posters.map(async (p) => ({ ...p, src: await loadPosterDataUri(p.posterUrl) })))
+  const loaded = await Promise.all(films.posters.map(async (p) => ({ ...p, src: await loadPosterDataUri(p.posterUrl, THEATER_POSTER) })))
   const posters = loaded.flatMap((p) => (p.src ? [{ ...p, src: p.src }] : []))
   const countChip = films.filmCount > 0 ? <Chip label={`이번 주 ${films.filmCount}편 상영`} size={22} padV={6} padH={16} /> : null
 
