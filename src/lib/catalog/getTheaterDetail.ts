@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { safeUrl } from '@/lib/seo/safeUrl'
 import { toKstIsoDate } from '@/lib/date'
 import type { Theater } from '@/types/api'
+import type { ScheduleRow } from '@/lib/seo/theaterScheduleSnippet'
 
 /**
  * 극장 상세 조회 — 단일 진입점. (영화 쪽 `getMovieDetail`과 같은 이유로 통합)
@@ -19,7 +20,7 @@ const THEATER_TTL = 21600
  * 페이지 주기(6시간)보다 짧게 잡으면 안 되는 이유: Next는 페이지의 ISR 주기를 그 안에서
  * 쓰인 캐시들의 최솟값으로 낮춘다 — 짧은 값 하나가 극장 상세 전체를 자주 재생성시킨다(ISR Writes).
  */
-const TODAY_TITLES_TTL = 21600
+const TODAY_SCHEDULE_TTL = 21600
 
 export const getTheaterDetail = unstable_cache(
   async (id: string): Promise<Theater | null> => {
@@ -60,33 +61,33 @@ export const getTheaterDetail = unstable_cache(
 
 /**
  * 날짜를 인자로 받아 캐시 키에 날짜가 들어가게 한다 — 안 그러면 자정을 넘겨도
- * TTL이 남아 있는 동안 전날 상영작이 그대로 나온다.
+ * TTL이 남아 있는 동안 전날 회차가 그대로 나온다.
  */
-const getTodayMovieTitlesFor = unstable_cache(
-  async (theaterId: string, date: string): Promise<string[]> => {
+const getTodayScheduleFor = unstable_cache(
+  async (theaterId: string, date: string): Promise<ScheduleRow[]> => {
     const supabase = createSupabaseServerClient()
     const { data } = await supabase
       .from('showtimes')
-      .select('movie_id, movies(title)')
+      .select('show_time, movies(title)')
       .eq('theater_id', theaterId)
       .eq('is_active', true)
       .eq('show_date', date)
       .order('show_time', { ascending: true })
-      .limit(20)
+      .limit(60)
 
-    const titles: string[] = []
+    const rows: ScheduleRow[] = []
     for (const row of data ?? []) {
       const movie = row.movies as unknown as { title?: string } | null
-      if (movie?.title && !titles.includes(movie.title)) titles.push(movie.title)
-      if (titles.length >= 3) break
+      if (movie?.title && row.show_time) rows.push({ title: movie.title, showTime: String(row.show_time) })
     }
-    return titles
+    return rows
   },
-  ['catalog', 'theater-today-titles'],
-  { revalidate: TODAY_TITLES_TTL, tags: ['theater-today-titles'] },
+  ['catalog', 'theater-today-schedule'],
+  { revalidate: TODAY_SCHEDULE_TTL, tags: ['theater-today-titles'] },
 )
 
-/** 오늘(KST) 상영 중인 영화 제목 최대 3개 — 메타 description용 */
-export function getTheaterTodayMovieTitles(theaterId: string): Promise<string[]> {
-  return getTodayMovieTitlesFor(theaterId, toKstIsoDate(new Date()))
+/** 오늘(KST) 회차 — 메타 description용. 문구 만들기는 seo/theaterScheduleSnippet.ts */
+export async function getTheaterTodaySchedule(theaterId: string): Promise<{ date: string; rows: ScheduleRow[] }> {
+  const date = toKstIsoDate(new Date())
+  return { date, rows: await getTodayScheduleFor(theaterId, date) }
 }
