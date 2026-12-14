@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import type { Theater } from '@/types/api'
 import { LoadingStatus } from '@/components/primitives'
-import { getTheaterDetail, getTheaterTodayMovieTitles } from '@/lib/catalog/getTheaterDetail'
+import { getTheaterDetail, getTheaterTodaySchedule } from '@/lib/catalog/getTheaterDetail'
+import { formatTheaterScheduleSnippet } from '@/lib/seo/theaterScheduleSnippet'
 import { resolveTheaterRegion } from '@/lib/regions'
 import { TheaterBody } from './TheaterBody'
 import { ogImageUrl } from '@/lib/og/cards'
@@ -51,11 +52,15 @@ export async function generateMetadata({
   /* 상영이 없는 극장은 설명이 "극장명 상영 정보. 주소"(약 25자)뿐이라 스니펫이
      비어 보였다(Bing 웹마스터 'Meta descriptions too short' 7건). 두 갈래 모두
      페이지에 실제로 있는 정보(회차·예매 링크·위치·갱신 주기)로 채운다. */
-  const todayTitles = await getTheaterTodayMovieTitles(theater.id)
+  const { date, rows } = await getTheaterTodaySchedule(theater.id)
+  /* 상영이 있으면 날짜·회차 시각을 맨 앞에 둔다(2026-12) — 극장 이름 검색에서 6~10위·CTR 0.2%였다.
+     공식 사이트 스니펫이 못 주는 "그날 몇 시에 무엇을"이 잘리지 않게 앞에 싣는다.
+     날짜를 꼭 붙이는 이유는 theaterScheduleSnippet.ts 주석. */
+  const schedule = formatTheaterScheduleSnippet(date, rows)
   const where = regionLabel ? `${regionLabel} 독립·예술영화관` : '독립·예술영화관'
-  const description = todayTitles.length > 0
+  const description = schedule
     // writing-audit-ignore — SEO 메타·스키마 문구는 문어체 유지
-    ? `${theater.name}(${where}) 이번 주 상영작: ${todayTitles.join(', ')}. 회차별 상영 시간과 예매 링크, 극장 위치·길찾기를 영화볼지도에서 확인하세요. 시간표는 매일 갱신됩니다.`
+    ? `${theater.name} ${schedule}. ${where} 회차별 예매 링크와 잔여석, 극장 위치·길찾기를 영화볼지도에서 확인하세요. 상영시간표는 매일 갱신됩니다.`
     // writing-audit-ignore — SEO 메타·스키마 문구는 문어체 유지
     : `${theater.name}(${where}) 상영시간표와 극장 정보. 주소는 ${theater.address}입니다. 지금은 등록된 상영이 없지만 영화볼지도는 전국 독립영화관 시간표를 매일 갱신하므로, 새 상영이 열리면 회차와 예매 링크를 바로 확인할 수 있습니다.`
   const url = `${BASE_URL}/films/theater/${id}`
