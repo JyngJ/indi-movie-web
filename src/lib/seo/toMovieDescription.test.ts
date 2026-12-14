@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toMovieDescription, type MovieDescriptionInput } from './toMovieDescription'
+import { summarizeRegions, toMovieDescription, type MovieDescriptionInput } from './toMovieDescription'
 
 /** 네이버가 잡은 실제 케이스 — 시놉시스가 없고 상영도 없는 영화들 */
 const 선셋대로: MovieDescriptionInput = {
@@ -110,5 +110,30 @@ describe('toMovieDescription', () => {
       theaterNames: ['광주극장', '애관극장', '오오극장', '에무시네마'],
     })
     expect(result).not.toContain('나')
+  })
+})
+
+describe('toMovieDescription — 상영 지역', () => {
+  const base: MovieDescriptionInput = { title: '서울의 밤', year: 2026, director: ['김감독'], theaterNames: ['씨네큐브 광화문', '아트나인', '영화의전당'] }
+
+  it('여러 지역이면 많은 순으로 "전국 … 3곳(서울 2곳·부산 1곳)"', () => {
+    const result = toMovieDescription({ ...base, theaterRegions: ['서울', '서울', '부산'] })
+    expect(result).toContain('전국 독립·예술영화관 3곳(서울 2곳·부산 1곳)에서 상영 중입니다: 씨네큐브 광화문, 아트나인, 영화의전당.')
+  })
+
+  it('한 지역뿐이면 "서울 독립·예술영화관 N곳"', () => {
+    const result = toMovieDescription({ ...base, theaterNames: ['씨네큐브 광화문', '아트나인'], theaterRegions: ['서울', '서울'] })
+    expect(result).toContain('서울 독립·예술영화관 2곳에서 상영 중입니다')
+  })
+
+  it('지역이 셋 이상이면 앞의 둘만 싣고 "등"을 붙인다, 기타는 세지 않는다', () => {
+    expect(summarizeRegions(['서울', '서울', '부산', '대구', '기타'])).toEqual({ text: '서울 2곳·대구 1곳', single: null, more: true })
+    const result = toMovieDescription({ ...base, theaterRegions: ['서울', '부산', '대구'] })
+    expect(result).toContain('전국 독립·예술영화관 3곳(대구 1곳·부산 1곳 등)')
+  })
+
+  it('지역을 넘기지 않으면 예전 문장 그대로', () => {
+    expect(toMovieDescription(base)).toContain('전국 독립·예술영화관 3곳에서 상영 중입니다')
+    expect(toMovieDescription({ ...base, theaterRegions: ['기타'] })).toContain(' 전국 독립·예술영화관 3곳에서')
   })
 })
