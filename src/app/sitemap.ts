@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getIndexableMovies } from '@/lib/seo/getIndexableMovies'
 import { getRegionFromCity, REGIONS } from '@/lib/regions'
+import { NEIGHBORHOODS, isInNeighborhood, neighborhoodPath } from '@/lib/seo/neighborhoods'
 import { festivalViewPath, listFestivalViews } from '@/lib/festival/festivalView'
 
 // 24h였던 걸 1h로 단축 — /theater/[id]와 동일한 주기. 빌드 시점에 조회가 일시적으로
@@ -40,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createSupabaseServerClient()
 
   const [theaters, indexableMovies, festivals] = await Promise.all([
-    fetchWithRetry<{ id: string; updated_at: string; city: string | null }>('theaters', () => supabase.from('theaters').select('id, updated_at, city'), true),
+    fetchWithRetry<{ id: string; updated_at: string; city: string | null; address: string | null }>('theaters', () => supabase.from('theaters').select('id, updated_at, city, address'), true),
     // 감독은 상영 중인 영화가 있는 사람만 싣는다(src/lib/seo/indexPolicy.ts). 예전엔 movies 전체의
     // 감독 1,266명을 실었고 대부분이 상영 없는 빈 페이지였다(30일 검색 유입 96건).
     getIndexableMovies(supabase),
@@ -94,6 +95,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily' as const,
       priority: 0.7,
     }))
+  // 동네 페이지도 극장이 하나라도 있는 곳만 — 없으면 notFound()다
+  const neighborhoodUrls: MetadataRoute.Sitemap = NEIGHBORHOODS
+    .filter((n) => theaters.some((t) => getRegionFromCity(t.city ?? '') === n.region && isInNeighborhood(t.address ?? '', n)))
+    .map((n) => ({
+      url: `${BASE_URL}${neighborhoodPath(n)}`,
+      changeFrequency: 'daily' as const,
+      priority: 0.6,
+    }))
 
   return [
     { url: BASE_URL, changeFrequency: 'daily', priority: 1.0 },
@@ -102,6 +111,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE_URL}/faq`, changeFrequency: 'monthly', priority: 0.5 },
     ...areaUrls,
+    ...neighborhoodUrls,
     ...theaterUrls,
     ...directorUrls,
     ...festivalUrls,
