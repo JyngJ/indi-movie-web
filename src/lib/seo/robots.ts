@@ -88,11 +88,13 @@ export async function buildRobots(): Promise<MetadataRoute.Robots> {
 
 /**
  * 다음 웹마스터도구 소유권 인증 줄. 비밀이 아니다 — robots.txt에 공개로 걸어야 인증되는 값이다.
- * 2026-12-14 발급. 다시 발급받으면 이 값을 바꾼다. 지우면 다음 웹마스터도구 인증이 풀린다.
+ * 2026-12-14 발급. 사이트 주소를 한글이 아니라 퓨니코드(https://www.xn--hq1bv8o5phw2d7wt.com)로 등록해야
+ * 인증된다 — 한글 주소로 받은 PIN은 "서버에 접근이 가능해야 합니다"로 실패했다. 다시 발급받으면 이 값을 바꾼다.
+ * 지우면 다음 웹마스터도구 인증이 풀린다.
  * 다음 검색 결과는 카카오톡 `#` 검색에도 쓰인다.
  */
 export const DAUM_WEBMASTER_TOOL_LINE =
-  '#DaumWebMasterTool:d5ad84cd246fd21178d7e42ff29ff25b3074cdf3128369b0e081f8509d9d9ecb:1A5u7eMXIdHic+ydal5Maw=='
+  '#DaumWebMasterTool:0a51ba57d0c1211e0eccbdcae9e97ab8bc74d1d80435369e0840ec41707bfe80:1A5u7eMXIdHic+ydal5Maw=='
 
 const toArray = <T,>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value])
 
