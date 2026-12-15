@@ -6,6 +6,7 @@ import { getTheaterInitialShowtimes } from '@/lib/catalog/getTheaterShowtimesCac
 import { toFaqSchema } from '@/lib/seo/toFaqSchema'
 import { toBreadcrumbSchema } from '@/lib/seo/toBreadcrumbSchema'
 import { resolveTheaterRegion } from '@/lib/regions'
+import { neighborhoodOfTheater, neighborhoodPath } from '@/lib/seo/neighborhoods'
 import { TheaterSeoContent } from '@/components/seo/TheaterSeoContent'
 import { FilmsTheaterDetailClient } from './FilmsTheaterDetailClient'
 
@@ -32,9 +33,15 @@ export async function TheaterBody({
   /* city가 빈 극장이 9곳 있어 '기타'로 빠졌고, breadcrumb이 REGIONS에 없는
      /films/area/기타(404)를 가리켰다 — 주소 폴백이 있는 리졸버를 쓴다. */
   const region = resolveTheaterRegion(theater.city, theater.address)
+  /* 동네 페이지가 있는 극장이면 지역과 극장 사이에 동네를 끼운다(2026-12) —
+     동네 페이지로 들어오는 내부 링크가 지역 페이지 하나뿐이라 힘이 약했다 */
+  const neighborhood = neighborhoodOfTheater(region, theater.address)
   const breadcrumbSchema = toBreadcrumbSchema([
     { name: '영화볼지도', path: '/' },
     { name: `${region} 독립영화관`, path: `/films/area/${encodeURIComponent(region)}` },
+    ...(neighborhood
+      ? [{ name: `${neighborhood.name} 독립영화관`, path: neighborhoodPath(neighborhood) }]
+      : []),
     { name: theater.name },
   ], BASE_URL)
 
@@ -77,7 +84,11 @@ export async function TheaterBody({
         />
       </Suspense>
       {/* 보이는 요약 본문 — 상세 UI 아래 둔다(2주 상영 예정·영화 링크·극장 소개) */}
-      <TheaterSeoContent theater={theater} data={seoData} />
+      <TheaterSeoContent
+        theater={theater}
+        data={seoData}
+        neighborhood={neighborhood ? { name: neighborhood.name, href: neighborhoodPath(neighborhood) } : undefined}
+      />
     </>
   )
 }
