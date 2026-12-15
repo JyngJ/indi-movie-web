@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAuth } from './AuthProvider'
-import { KakaoLoginButton, GoogleLoginButton } from '@/components/primitives'
+import { Button, KakaoLoginButton, GoogleLoginButton } from '@/components/primitives'
 import { LoginEmailPreview } from './LoginEmailPreview'
 import type { AuthProvider } from '@/lib/auth/types'
 import { trackEvent } from '@/lib/analytics/client'
@@ -20,6 +20,8 @@ interface Props {
   errorCode?: string | null
   /** 스스로 띄운 권유의 출처 — 있으면 로그인 버튼 클릭을 수락으로 계측한다 */
   source?: string
+  /** 있으면 로그인 버튼 아래 "닫기"를 둔다 — 스스로 띄운 권유는 끌기·바깥 누르기 말고도 닫을 길이 보여야 한다 */
+  onDismiss?: () => void
 }
 
 export function LoginPanel({
@@ -28,6 +30,7 @@ export function LoginPanel({
   returnTo,
   errorCode,
   source,
+  onDismiss,
 }: Props) {
   const { signIn } = useAuth()
   const [busy, setBusy] = useState<AuthProvider | null>(null)
@@ -78,10 +81,16 @@ export function LoginPanel({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 360 }}>
         <KakaoLoginButton onClick={() => handleSignIn('kakao')} loading={busy === 'kakao'} disabled={busy !== null} />
         <GoogleLoginButton onClick={() => handleSignIn('google')} loading={busy === 'google'} disabled={busy !== null} />
+        {onDismiss && (
+          // ConfirmDialog와 같은 문법 — 주 행동 아래 text · md, 내용 너비로 가운데
+          <Button variant="text" size="md" className="self-center" disabled={busy !== null} onClick={onDismiss}>
+            닫기
+          </Button>
+        )}
       </div>
 
       <p style={{ margin: 0, fontSize: 'var(--text-meta)', color: 'var(--color-text-caption)' }}>
-        이메일 소식은 로그인 후 선택할 수 있어요<br />
+        {!source && <>이메일 소식은 로그인 후 선택할 수 있어요<br /></>}
         만 14세 이상만 가입할 수 있어요<br />
         계속하면{' '}
         <Link href="/terms" style={{ color: 'inherit', textDecoration: 'underline' }}>
