@@ -80,3 +80,8 @@ export function neighborhoodsWithTheaters(
     theaters.some((t) => t.region === n.region && isInNeighborhood(t.address ?? '', n)),
   )
 }
+
+/** 극장 하나가 속한 동네 — 극장 상세에서 동네 페이지로 링크·상위 경로를 잇는 데 쓴다 */
+export function neighborhoodOfTheater(region: string, address: string | null): Neighborhood | undefined {
+  return NEIGHBORHOODS.find((n) => n.region === region && isInNeighborhood(address ?? '', n))
+}

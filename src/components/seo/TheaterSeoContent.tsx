@@ -17,9 +17,12 @@ function formatDay(iso: string): string {
 export function TheaterSeoContent({
   theater,
   data,
+  neighborhood,
 }: {
   theater: Theater
   data: TheaterScreenings
+  /** 이 극장이 속한 동네 페이지 — 있으면 같은 동네 극장 모음으로 링크한다 */
+  neighborhood?: { name: string; href: string }
 }) {
   const today = data.days.find((d) => d.date === data.date)
   const todayTitles = today?.movies.map((m) => m.movieTitle) ?? []
@@ -77,6 +80,16 @@ export function TheaterSeoContent({
         {theater.screenCount ? ` 상영관 ${theater.screenCount}개를 운영합니다.` : ' 상영 시간표는 매일 갱신됩니다.'}
         {' '}상영 시간과 예매는 영화볼지도에서 확인할 수 있습니다.
       </p>
+
+      {neighborhood && (
+        <>
+          <h2>{neighborhood.name} 근처 독립영화관</h2>
+          <p>
+            <Link href={neighborhood.href}>{neighborhood.name} 독립영화관 상영시간표</Link>
+            에서 같은 동네 극장의 오늘 회차를 한 번에 볼 수 있습니다.
+          </p>
+        </>
+      )}
     </section>
   )
 }
