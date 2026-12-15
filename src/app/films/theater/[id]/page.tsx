@@ -1,8 +1,6 @@
-import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import type { Theater } from '@/types/api'
-import { LoadingStatus } from '@/components/primitives'
 import { getTheaterDetail, getTheaterTodaySchedule } from '@/lib/catalog/getTheaterDetail'
 import { formatTheaterScheduleSnippet } from '@/lib/seo/theaterScheduleSnippet'
 import { resolveTheaterRegion } from '@/lib/regions'
@@ -97,14 +95,13 @@ export default async function FilmsTheaterDetailPage({
 }) {
   const { id } = await params
   /* loading.tsx를 두면 스트리밍이 200으로 먼저 시작돼 뒤의 notFound()가 상태코드를
-     못 바꾼다 — 죽은 극장이 '200 + noindex'로 남아 크롤러가 계속 재수집했다.
-     존재 확인은 Suspense 밖에서 끝내고(진짜 404), 느린 시간표 조회만 안에서 기다린다. */
+     못 바꾼다 — 죽은 극장이 '200 + noindex'로 남아 크롤러가 계속 재수집했다. */
   const theater = await getTheaterDetail(id)
   if (!theater) notFound()
 
-  return (
-    <Suspense fallback={<LoadingStatus />}>
-      <TheaterBody id={id} theater={theater} />
-    </Suspense>
-  )
+  /* 본문을 Suspense로 감싸지 않는다(2026-12). 감싸면 서버 HTML의 첫 화면은 '불러오는 중…'이고,
+     실제 시간표·극장 정보는 뒤따라 오는 <div hidden> 안에 들어가 JS가 바꿔 끼운다.
+     JS를 안 돌리는 크롤러(네이버 등)에겐 본문 전체가 숨은 영역이었다. 이 페이지는 ISR이라
+     완성된 HTML이 캐시되므로, 스트리밍을 빼도 방문자가 기다리는 시간은 캐시가 없을 때뿐이다. */
+  return <TheaterBody id={id} theater={theater} />
 }

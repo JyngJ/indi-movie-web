@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { DetailBottomAd } from '@/components/ads/DetailBottomAd'
 import { createPortal } from 'react-dom'
@@ -94,28 +95,32 @@ function ShowtimeChip({ st, selected, onClick }: { st: Showtime; selected?: bool
 }
 
 /* ── DirectorChip (inline in hero) ────────────────────────────── */
-function DirectorChip({ name, photoUrl, onClick }: { name: string; photoUrl?: string; onClick: () => void }) {
+/* 버튼이 아니라 링크다(2026-12) — 버튼이면 검색엔진이 영화 상세에서 감독 페이지로 가는 길을
+   못 찾는다. 영화 상세 697곳에서 밖으로 나가는 링크가 /privacy 하나뿐이었다.
+   진행 표시는 RouteProgressBar가 링크 클릭을 잡아 띄운다. */
+function DirectorChip({ name, photoUrl, href }: { name: string; photoUrl?: string; href: string }) {
   return (
-    <button
-      onClick={onClick}
+    <Link
+      href={href}
+      prefetch={false}
       className="chip-lift"
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 12px 8px 8px',
         borderRadius: 9999, border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-card)',
-        cursor: 'pointer', minHeight: 'auto',
+        cursor: 'pointer', minHeight: 'auto', textDecoration: 'none',
       }}
     >
       <Avatar name={name} photoUrl={photoUrl} size={28} />
       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>{name}</span>
       <FavoriteDirectorMark name={name} size={13} />
       <span style={{ fontSize: 'var(--text-badge)', color: 'var(--color-primary-base)', fontWeight: 500 }}>감독 →</span>
-    </button>
+    </Link>
   )
 }
 
-function DirectorChipLoader({ name, onClick }: { name: string; onClick: () => void }) {
+function DirectorChipLoader({ name, href }: { name: string; href: string }) {
   const { data: profile } = useDirectorProfile(name)
-  return <DirectorChip name={name} photoUrl={profile?.photoUrl} onClick={onClick} />
+  return <DirectorChip name={name} photoUrl={profile?.photoUrl} href={href} />
 }
 
 /* ── 메인 ────────────────────────────────────────────────────────── */
@@ -448,7 +453,7 @@ export function MovieDetailClient({ movie, initialShowtimes, initialSelection, s
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {movie.director.map((name) => (
-              <DirectorChipLoader key={name} name={name} onClick={() => router.push(`/films/director/${encodeURIComponent(name)}`)} />
+              <DirectorChipLoader key={name} name={name} href={`/films/director/${encodeURIComponent(name)}`} />
             ))}
           </div>
         </div>
@@ -519,9 +524,11 @@ export function MovieDetailClient({ movie, initialShowtimes, initialSelection, s
   function renderTheaterCard(entry: (typeof dayTheaters)[number]) {
     return (
       <div key={entry.theaterId} style={{ borderRadius: 'var(--radius-popover)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-card)', overflow: 'hidden', marginBottom: isDesktop ? 16 : 12 }}>
-        <button
-          onClick={() => router.push(`/films/theater/${entry.theaterId}`)}
-          style={{ width: '100%', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '16px 16px 12px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minHeight: 'auto', borderBottom: '1px solid var(--color-border)' }}
+        {/* 극장 상세로 가는 진짜 링크 — 감독 칩과 같은 이유(DirectorChip 주석) */}
+        <Link
+          href={`/films/theater/${entry.theaterId}`}
+          prefetch={false}
+          style={{ width: '100%', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '16px 16px 12px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minHeight: 'auto', borderBottom: '1px solid var(--color-border)', textDecoration: 'none', color: 'inherit' }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <span style={{ fontSize: 'var(--text-subtitle)', fontWeight: 700, color: 'var(--color-text-primary)', display: 'flex', alignItems: 'center', gap: 8, lineHeight: 1.3 }}>
@@ -535,7 +542,7 @@ export function MovieDetailClient({ movie, initialShowtimes, initialSelection, s
             </div>
           </div>
           <Icon name="chevron-right" size={15} />
-        </button>
+        </Link>
         <div style={{ padding: '12px 16px 16px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, backgroundColor: 'var(--color-neutral-100)' }}>
           {entry.showtimes.map((st) => {
             /* TheaterSheet과 동일한 kind 분류 */

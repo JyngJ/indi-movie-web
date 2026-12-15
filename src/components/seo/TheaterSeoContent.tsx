@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { TheaterScreenings } from '@/lib/seo/getTheaterScreenings'
 import type { Theater } from '@/types/api'
-import { srOnly } from './srOnly'
+import styles from './SeoSummary.module.css'
 
 /** 'YYYY-MM-DD' → '8월 12일 (수)' */
 function formatDay(iso: string): string {
@@ -13,6 +13,9 @@ function formatDay(iso: string): string {
 /**
  * 극장 상세의 SSR 본문 — 검색엔진과 답변형 AI가 읽을 텍스트.
  * "OO극장 오늘 뭐 해요?"에 그 자리에서 답이 끝나도록 첫 문단에 오늘 상영작을 담는다.
+ *
+ * 화면에 보이게 그린다(2026-12) — 상세 UI 아래 요약 섹션. 숨김(srOnly)을 걷은 이유는
+ * SeoSummary.module.css 머리 주석. 보이는 문구라 해요체를 따른다.
  */
 export function TheaterSeoContent({
   theater,
@@ -28,11 +31,11 @@ export function TheaterSeoContent({
   const todayTitles = today?.movies.map((m) => m.movieTitle) ?? []
 
   const intro = todayTitles.length > 0
-    ? `${theater.name}에서 오늘 상영하는 영화는 ${todayTitles.join(', ')} ${todayTitles.length}편입니다. 앞으로 2주간 ${data.movieCount}편이 예정돼 있습니다. 주소는 ${theater.address}입니다.`
-    : `${theater.name}은 ${theater.address}에 있는 독립·예술영화관입니다. 오늘은 등록된 상영이 없습니다.${data.movieCount > 0 ? ` 앞으로 2주간 ${data.movieCount}편이 예정돼 있습니다.` : ''}`
+    ? `${theater.name}에서 오늘 상영하는 영화는 ${todayTitles.join(', ')} ${todayTitles.length}편이에요. 앞으로 2주간 ${data.movieCount}편이 예정돼 있어요. 주소는 ${theater.address}예요.`
+    : `${theater.name}은 ${theater.address}에 있는 독립·예술영화관이에요. 오늘은 등록된 상영이 없어요.${data.movieCount > 0 ? ` 앞으로 2주간 ${data.movieCount}편이 예정돼 있어요.` : ''}`
 
   return (
-    <section style={srOnly} data-seo-content>
+    <section className={styles.section} data-seo-content>
       <h1>{theater.name} 상영시간표</h1>
       <p>{intro}</p>
 
@@ -57,28 +60,31 @@ export function TheaterSeoContent({
       {data.days.length > 0 && (
         <>
           <h2>{theater.name} 상영 예정 (2주)</h2>
-          {data.days.map((day) => (
-            <div key={day.date}>
-              <h3>{formatDay(day.date)}</h3>
-              <ul>
-                {day.movies.map((m) => (
-                  <li key={`${day.date}-${m.movieId}`}>
-                    <Link href={`/movie/${m.movieId}`}>{m.movieTitle}</Link>
-                    {` · ${m.times.join(', ')}`}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <details>
+            <summary>날짜별 상영 예정 보기</summary>
+            {data.days.map((day) => (
+              <div key={day.date}>
+                <h3>{formatDay(day.date)}</h3>
+                <ul>
+                  {day.movies.map((m) => (
+                    <li key={`${day.date}-${m.movieId}`}>
+                      <Link href={`/movie/${m.movieId}`}>{m.movieTitle}</Link>
+                      {` · ${m.times.join(', ')}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </details>
         </>
       )}
 
       <h2>{theater.name}은 어떤 극장인가요?</h2>
       <p>
-        {theater.name}은 {theater.address}에 있는 독립·예술영화관입니다.
-        멀티플렉스에서 보기 어려운 독립·예술영화를 상영하며,
-        {theater.screenCount ? ` 상영관 ${theater.screenCount}개를 운영합니다.` : ' 상영 시간표는 매일 갱신됩니다.'}
-        {' '}상영 시간과 예매는 영화볼지도에서 확인할 수 있습니다.
+        {theater.name}은 {theater.address}에 있는 독립·예술영화관이에요.
+        멀티플렉스에서 보기 어려운 독립·예술영화를 상영하고,
+        {theater.screenCount ? ` 상영관 ${theater.screenCount}개를 운영해요.` : ' 상영 시간표는 매일 갱신돼요.'}
+        {' '}상영 시간과 예매는 영화볼지도에서 확인할 수 있어요.
       </p>
 
       {neighborhood && (
@@ -86,7 +92,7 @@ export function TheaterSeoContent({
           <h2>{neighborhood.name} 근처 독립영화관</h2>
           <p>
             <Link href={neighborhood.href}>{neighborhood.name} 독립영화관 상영시간표</Link>
-            에서 같은 동네 극장의 오늘 회차를 한 번에 볼 수 있습니다.
+            에서 같은 동네 극장의 오늘 회차를 한 번에 볼 수 있어요.
           </p>
         </>
       )}

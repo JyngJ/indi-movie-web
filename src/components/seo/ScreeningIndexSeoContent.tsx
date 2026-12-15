@@ -1,29 +1,21 @@
 import Link from 'next/link'
-import type { CSSProperties } from 'react'
+import type { ReactNode } from 'react'
 import type { ScreeningIndex } from '@/lib/seo/getScreeningIndex'
 import { REGIONS } from '@/lib/regions'
+import { srOnly } from './srOnly'
+import styles from './SeoSummary.module.css'
 
 /**
  * 검색엔진/스크린리더용 SSR 본문 블록.
  *
  * 지도·리치 UI는 클라이언트에서 렌더되어 서버 HTML을 비워두므로, 크롤러가 읽을
  * 실제 텍스트와 내부 링크(상영작 -> /movie/[id], 극장 -> /films/theater/[id])를
- * 서버에서 직접 렌더한다. 시각적으로는 sr-only로 감추되 `display:none`이 아니라
- * clip 방식이라 크롤러는 정상 인덱싱한다 — 페이지 의도와 일치하는 진짜 콘텐츠이므로
- * cloaking이 아니다.
+ * 서버에서 직접 렌더한다.
+ *
+ * `visible`이면 화면에 보이는 요약 섹션으로 그린다(홈, 2026-12) — 숨김을 걷은 이유는
+ * SeoSummary.module.css 머리 주석. 긴 목록은 <details>로 접는다.
+ * 지도(/map)는 화면 전체를 지도가 덮어 보일 자리가 없어 아직 sr-only로 둔다.
  */
-
-const srOnly: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
-}
 
 export interface ScreeningIndexSeoContentProps {
   heading: string
@@ -31,6 +23,8 @@ export interface ScreeningIndexSeoContentProps {
   data: ScreeningIndex
   /** true면 극장 링크를 지역 상세가 아닌 극장 상세로 (기본 true) */
   theaterLinks?: boolean
+  /** true면 보이는 요약 섹션, false면 sr-only (기본 false) */
+  visible?: boolean
 }
 
 export function ScreeningIndexSeoContent({
@@ -38,20 +32,34 @@ export function ScreeningIndexSeoContent({
   intro,
   data,
   theaterLinks = true,
+  visible = false,
 }: ScreeningIndexSeoContentProps) {
+  /* 보이는 섹션에서만 긴 목록을 접는다 — sr-only에선 접을 이유가 없다 */
+  const collapse = (summary: string, list: ReactNode) =>
+    visible ? (
+      <details>
+        <summary>{summary}</summary>
+        {list}
+      </details>
+    ) : list
+
   // 상영 데이터에 실제로 극장이 있는 지역만 링크 (REGIONS 순서 유지)
   const presentRegions = new Set(data.theaters.map((t) => t.region))
   const regions = REGIONS.map((r) => r.id).filter((id) => presentRegions.has(id))
 
   return (
-    <section style={srOnly} data-seo-content>
+    <section
+      style={visible ? undefined : srOnly}
+      className={visible ? styles.section : undefined}
+      data-seo-content
+    >
       <h1>{heading}</h1>
       <p>{intro}</p>
 
       {data.movies.length > 0 && (
         <>
           <h2>오늘 상영 중인 독립·예술영화 ({data.movies.length}편)</h2>
-          <ul>
+          {collapse(`상영작 ${data.movies.length}편 모두 보기`, <ul>
             {data.movies.map((m) => (
               <li key={m.id}>
                 <Link href={`/movie/${m.id}`}>
@@ -61,14 +69,14 @@ export function ScreeningIndexSeoContent({
                 </Link>
               </li>
             ))}
-          </ul>
+          </ul>)}
         </>
       )}
 
       {data.theaters.length > 0 && (
         <>
           <h2>독립·예술영화관 ({data.theaters.length}곳)</h2>
-          <ul>
+          {collapse(`극장 ${data.theaters.length}곳 모두 보기`, <ul>
             {data.theaters.map((t) => (
               <li key={t.id}>
                 {theaterLinks ? (
@@ -84,7 +92,7 @@ export function ScreeningIndexSeoContent({
                 )}
               </li>
             ))}
-          </ul>
+          </ul>)}
         </>
       )}
 

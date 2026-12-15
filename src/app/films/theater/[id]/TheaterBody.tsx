@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import type { Theater } from '@/types/api'
 import { toTheaterSchema } from '@/lib/seo/toTheaterSchema'
 import { getTheaterScreenings } from '@/lib/seo/getTheaterScreenings'
@@ -76,18 +75,19 @@ export async function TheaterBody({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
+      {/* Suspense로 감싸면 상세 UI가 숨은 스트리밍 영역에 담겨 JS 없는 크롤러에 안 보였다(2026-12).
+          클라이언트 쪽 주소 읽기는 effect로 옮겨 둬서 여기서 멈출 일이 없다 */}
+      <FilmsTheaterDetailClient
+        theater={theater}
+        initialSelection={initialSelection}
+        initialShowtimes={initialShowtimes}
+      />
+      {/* 보이는 요약 본문 — 상세 UI 아래 둔다(2주 상영 예정·영화 링크·극장 소개) */}
       <TheaterSeoContent
         theater={theater}
         data={seoData}
         neighborhood={neighborhood ? { name: neighborhood.name, href: neighborhoodPath(neighborhood) } : undefined}
       />
-      <Suspense>
-        <FilmsTheaterDetailClient
-          theater={theater}
-          initialSelection={initialSelection}
-          initialShowtimes={initialShowtimes}
-        />
-      </Suspense>
     </>
   )
 }

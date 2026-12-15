@@ -40,12 +40,19 @@ export default async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(listSchema) }}
       />
-      <ScreeningIndexSeoContent
-        heading="독립영화 상영시간표·독립영화관 정보"
-        intro="영화볼지도는 전국 독립·예술영화관의 상영 정보를 한눈에 보여주는 서비스입니다. 멀티플렉스엔 걸리지 않는 독립영화가 오늘 어느 독립영화관에서 몇 시에 상영하는지, 극장별 시간표와 상영작을 확인하세요."
-        data={data}
+      {/* 보이는 요약 본문을 피드 맨 아래에 둔다. 피드는 클라이언트가 목록을 받아 그려서
+          서버 HTML 첫 화면엔 아직 없다 — 이 섹션이 서버 HTML에서 보이는 본문을 맡는다. */}
+      <FilmsClient
+        showFeedAd={process.env.VERCEL_ENV === 'production'}
+        seoSummary={
+          <ScreeningIndexSeoContent
+            visible
+            heading="독립영화 상영시간표·독립영화관 정보"
+            intro="영화볼지도는 전국 독립·예술영화관의 상영 정보를 한눈에 보여 줘요. 멀티플렉스엔 걸리지 않는 독립영화가 오늘 어느 독립영화관에서 몇 시에 상영하는지, 극장별 시간표와 상영작을 확인할 수 있어요."
+            data={data}
+          />
+        }
       />
-      <FilmsClient showFeedAd={process.env.VERCEL_ENV === 'production'} />
     </>
   )
 }
