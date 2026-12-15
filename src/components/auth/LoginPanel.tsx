@@ -61,7 +61,7 @@ export function LoginPanel({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, textAlign: 'center', width: '100%', maxWidth: 360, marginInline: 'auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, textAlign: 'center', width: '100%', maxWidth: 376, marginInline: 'auto' }}>
       <LoginEmailPreview />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {/* 2.0 display/h2 — 20px 스케일은 KIMM 한 가지뿐이다. Pretendard 20/700은 스케일 밖 */}

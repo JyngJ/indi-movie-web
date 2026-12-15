@@ -50,7 +50,7 @@ export function LoginPromptGate() {
           clearInterval(poll)
           void markLoginPromptShown(visits)
           useUIStore.getState().openLoginSheet({
-            title: '관심 영화의 새 상영 소식을 보내 드릴까요?',
+            title: '관심 상영 소식만 모아 보내 드릴까요?',
             description: EMAIL_ENABLED
               ? `로그인하고 관심 영화를 저장하면 새 상영 소식을 ${EMAIL_SCHEDULE_LABEL}에 이메일로 보내 드려요`
               : '로그인하면 관심 영화를 저장하고 새 상영 소식을 모아 볼 수 있어요',

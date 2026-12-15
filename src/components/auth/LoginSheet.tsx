@@ -100,7 +100,7 @@ export function LoginSheet() {
           position: 'relative',
           background: 'var(--color-surface-card)',
           borderRadius: isDesktop ? 'var(--radius-popover)' : 'var(--radius-sheet) var(--radius-sheet) 0 0',
-          width: isDesktop ? 420 : '100%',
+          width: isDesktop ? 440 : '100%',   // 내용 376(=440-32×2) — display-h2 한 줄 제목(약 368px)이 들어가는 폭
           maxHeight: 'calc(100dvh - 24px)',
           overflowY: 'auto',
           boxShadow: 'var(--shadow-sheet)',
