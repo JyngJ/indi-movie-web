@@ -26,7 +26,7 @@ export function LoginEmailPreview() {
         </div>
         <div className="flex flex-col gap-2" aria-hidden="true">
           <p className="text-[length:var(--text-body)] font-bold text-[var(--color-text-primary)]">관심 영화의 새 상영이 있어요</p>
-          <p className="text-[length:var(--text-meta)] leading-relaxed text-[var(--color-text-sub)]">새로 열린 회차와 막바지 상영을 모았어요</p>
+          <p className="text-[length:var(--text-meta)] leading-[1.5] text-[var(--color-text-sub)]">새로 열린 회차와 막바지 상영을 모았어요</p>
         </div>
       </Card>
     </motion.div>

@@ -64,10 +64,11 @@ export function LoginPanel({
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, textAlign: 'center', width: '100%', maxWidth: 360, marginInline: 'auto' }}>
       <LoginEmailPreview />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 className="text-balance" style={{ margin: 0, fontSize: 'var(--text-h2)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+        {/* 2.0 display/h2 — 20px 스케일은 KIMM 한 가지뿐이다. Pretendard 20/700은 스케일 밖 */}
+        <h2 className="display-h2 text-balance" style={{ margin: 0, color: 'var(--color-text-primary)' }}>
           {title}
         </h2>
-        <p className="text-pretty" style={{ margin: 0, fontSize: 'var(--text-body)', lineHeight: 1.5, color: 'var(--color-text-secondary)' }}>
+        <p className="text-pretty" style={{ margin: 0, fontSize: 'var(--text-body)', fontWeight: 500, lineHeight: 1.5, color: 'var(--color-text-sub)' }}>
           {description}
         </p>
       </div>
@@ -89,7 +90,8 @@ export function LoginPanel({
         )}
       </div>
 
-      <p style={{ margin: 0, fontSize: 'var(--text-meta)', color: 'var(--color-text-caption)' }}>
+      {/* 2.0 note — 여러 줄 안내 (12/500/1.55) */}
+      <p className="text-note" style={{ margin: 0, color: 'var(--color-text-caption)' }}>
         {!source && <>이메일 소식은 로그인 후 선택할 수 있어요<br /></>}
         만 14세 이상만 가입할 수 있어요<br />
         계속하면{' '}
