@@ -1,6 +1,4 @@
-import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import { LoadingStatus } from '@/components/primitives'
 import { notFound } from 'next/navigation'
 import { getMovieDetail } from '@/lib/catalog/getMovieDetail'
 import { toMovieTitle } from '@/lib/seo/toMovieTitle'
@@ -123,14 +121,13 @@ export default async function MovieDetailPage({
   /* 삭제된 영화 id로 들어오면 지금까지 빈 상세 페이지를 200으로 돌려줬다
      (Search Console soft 404). 존재하지 않으면 명시적으로 없는 페이지로 처리한다.
      loading.tsx를 두면 스트리밍이 200으로 먼저 시작돼 이 notFound()가 상태코드를
-     못 바꾸므로, 존재 확인은 Suspense 밖에서 끝내고 시간표 조회만 안에서 기다린다. */
+     못 바꾸므로, 존재 확인을 본문 렌더보다 먼저 끝낸다. */
   if (!movie) notFound()
 
-  return (
-    <Suspense fallback={<LoadingStatus />}>
-      {/* ?theater= 유입 경로 기록과 뒤로가기 목적지는 클라이언트가 주소에서 직접 읽는다 —
-          서버가 쿼리를 읽는 순간 이 페이지가 다시 동적으로 굳는다 */}
-      <MovieBody id={id} movie={movie} />
-    </Suspense>
-  )
+  /* Suspense로 감싸면 시간표를 기다리는 동안 본문 전체가 숨은 스트리밍 영역(<div hidden>)에 담겨
+     JS를 돌리지 않는 크롤러(네이버 Yeti 등)는 "불러오는 중…"만 봤다(2026-12 SEO 점검).
+     ISR이라 첫 방문에 한 번 그려 6시간 캐시하므로, 기다렸다가 본문을 한 번에 보내도 체감 차이가 작다.
+     ?theater= 유입 경로 기록과 뒤로가기 목적지는 클라이언트가 주소에서 직접 읽는다 —
+     서버가 쿼리를 읽는 순간 이 페이지가 다시 동적으로 굳는다 */
+  return <MovieBody id={id} movie={movie} />
 }
