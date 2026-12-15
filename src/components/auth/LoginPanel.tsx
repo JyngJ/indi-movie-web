@@ -6,6 +6,7 @@ import { useAuth } from './AuthProvider'
 import { KakaoLoginButton, GoogleLoginButton } from '@/components/primitives'
 import { LoginEmailPreview } from './LoginEmailPreview'
 import type { AuthProvider } from '@/lib/auth/types'
+import { trackEvent } from '@/lib/analytics/client'
 
 /** 로그인 패널 — MY와 전역 로그인 시트가 공유한다.
  * 메일 예시로 수신 혜택을 보여 주고, 이메일 수신은 로그인 후 별도로 선택한다.
@@ -17,6 +18,8 @@ interface Props {
   returnTo?: string
   /** 콜백 실패 코드 (?auth_error=) */
   errorCode?: string | null
+  /** 스스로 띄운 권유의 출처 — 있으면 로그인 버튼 클릭을 수락으로 계측한다 */
+  source?: string
 }
 
 export function LoginPanel({
@@ -24,6 +27,7 @@ export function LoginPanel({
   description = '관심 목록을 저장하고, 이메일로 소식을 받아보세요',
   returnTo,
   errorCode,
+  source,
 }: Props) {
   const { signIn } = useAuth()
   const [busy, setBusy] = useState<AuthProvider | null>(null)
@@ -42,6 +46,7 @@ export function LoginPanel({
   const handleSignIn = async (provider: AuthProvider) => {
     setBusy(provider)
     setError('')
+    if (source) trackEvent('login prompt accepted', { source, provider })
     try {
       await signIn(provider, returnTo)
     } catch {

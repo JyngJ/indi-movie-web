@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@/components/primitives'
 import { useIsDesktopLayout } from '@/hooks/useIsDesktopLayout'
@@ -9,6 +9,7 @@ import { useUIStore } from '@/store/uiStore'
 import { useAuth } from './AuthProvider'
 import { LoginPanel } from './LoginPanel'
 import { Icon } from '@/components/primitives'
+import { trackEvent } from '@/lib/analytics/client'
 
 /**
  * 전역 로그인 시트 (IA 42). 어디서든 useUIStore().openLoginSheet({ title, description, returnTo })로 연다.
@@ -17,7 +18,13 @@ import { Icon } from '@/components/primitives'
  */
 export function LoginSheet() {
   const state = useUIStore((s) => s.loginSheet)
-  const close = useUIStore((s) => s.closeLoginSheet)
+  const closeSheet = useUIStore((s) => s.closeLoginSheet)
+  const source = state?.source
+  // 스스로 띄운 권유(source)를 로그인 없이 닫으면 계측한다 — 스크림·ESC·X 모두 여기로 온다
+  const close = useCallback(() => {
+    if (source) trackEvent('login prompt dismissed', { source })
+    closeSheet()
+  }, [source, closeSheet])
   const { status } = useAuth()
   const isDesktop = useIsDesktopLayout()
 
@@ -48,8 +55,8 @@ export function LoginSheet() {
 
   // 이미 로그인됐거나 로그인이 완료되면 시트는 의미 없음
   useEffect(() => {
-    if (open && status === 'signed-in') close()
-  }, [open, status, close])
+    if (open && status === 'signed-in') closeSheet()
+  }, [open, status, closeSheet])
 
   useEffect(() => {
     if (!open) return
@@ -102,6 +109,7 @@ export function LoginSheet() {
           title={state?.title}
           description={state?.description}
           returnTo={state?.returnTo}
+          source={source}
         />
       </div>
     </div>,

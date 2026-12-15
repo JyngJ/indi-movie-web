@@ -63,6 +63,9 @@ export type AnalyticsEventName =
   | 'survey good selected'
   | 'survey submitted'
   | 'survey dismissed'
+  | 'login prompt shown'
+  | 'login prompt accepted'
+  | 'login prompt dismissed'
   /** 계정 — 콜백이 신규/기존을 구분해 auth_login 파라미터로 알려준다 */
   | 'signed up'
   | 'logged in'
