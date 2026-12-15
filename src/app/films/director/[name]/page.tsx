@@ -83,10 +83,12 @@ export default async function FilmsDirectorDetailPage({ params }: { params: Prom
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <DirectorSeoContent directorName={directorName} data={seoData} />
       <Suspense fallback={<LoadingStatus />}>
         <FilmsDirectorDetailClient directorName={directorName} />
       </Suspense>
+      {/* 보이는 요약 본문 — 상세 UI 아래 둔다. 상세 UI는 클라이언트가 목록을 받아 그려서
+          서버 HTML 첫 화면엔 아직 없다. 이 섹션이 서버 HTML에서 보이는 본문을 맡는다. */}
+      <DirectorSeoContent directorName={directorName} data={seoData} />
     </>
   )
 }

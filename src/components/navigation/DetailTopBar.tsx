@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { isFilmsPath } from '@/lib/navigation/filmsPath'
 
 import { useProgressRouter } from '@/hooks/useProgressRouter'
@@ -48,12 +49,15 @@ export function DetailTopBar({ crumbLabel, crumbHref, title, trailing, isDesktop
           >
             <IcoChevronLeft />
           </IconButton>
-          <button
-            onClick={() => router.push(crumbHref)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-caption)', fontSize: 'var(--text-meta)', minHeight: 'auto', padding: 0, flexShrink: 0 }}
+          {/* 상위 경로는 진짜 링크다(2026-12) — 버튼이면 검색엔진이 따라갈 수 없다.
+              '/films'는 '/'로 영구 리다이렉트되니 링크는 도착지로 바로 건다(next.config.ts). */}
+          <Link
+            href={crumbHref === '/films' ? '/' : crumbHref}
+            prefetch={false}
+            style={{ color: 'var(--color-text-caption)', fontSize: 'var(--text-meta)', minHeight: 'auto', padding: 0, flexShrink: 0, textDecoration: 'none' }}
           >
             {crumbLabel}
-          </button>
+          </Link>
           <span style={{ color: 'var(--color-text-caption)', fontSize: 'var(--text-meta)', flexShrink: 0 }}>&gt;</span>
           <span style={{ fontSize: 'var(--text-meta)', fontWeight: 600, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {title}

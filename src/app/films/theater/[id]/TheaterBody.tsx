@@ -69,7 +69,6 @@ export async function TheaterBody({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <TheaterSeoContent theater={theater} data={seoData} />
       <Suspense>
         <FilmsTheaterDetailClient
           theater={theater}
@@ -77,6 +76,8 @@ export async function TheaterBody({
           initialShowtimes={initialShowtimes}
         />
       </Suspense>
+      {/* 보이는 요약 본문 — 상세 UI 아래 둔다(2주 상영 예정·영화 링크·극장 소개) */}
+      <TheaterSeoContent theater={theater} data={seoData} />
     </>
   )
 }

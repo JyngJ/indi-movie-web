@@ -1,7 +1,7 @@
 'use client'
 
 import { FeedAd } from '@/components/analytics/FeedAd'
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { SectionHeader, FabRound, Icon, Divider, LoadingStatus, Tabs, Toast } from '@/components/primitives'
@@ -192,7 +192,11 @@ function FestivalBannerCard({ festival, today, isDesktop, onClick }: { festival:
   )
 }
 
-export default function FilmsPage({ showFeedAd = false }: { showFeedAd?: boolean }) {
+export default function FilmsPage({ showFeedAd = false, seoSummary }: {
+  showFeedAd?: boolean
+  /** 서버가 그린 보이는 요약 본문(page.tsx) — 피드 맨 아래, 레일·탭바 여백 안에 둔다 */
+  seoSummary?: ReactNode
+}) {
   const router = useRouter()
   const isDesktopLayout = useIsDesktopLayout()
   const [mounted, setMounted] = useState(false)
@@ -1311,6 +1315,8 @@ export default function FilmsPage({ showFeedAd = false }: { showFeedAd?: boolean
       </>}
 
       </div>
+
+      {seoSummary}
 
       {/* scroll-to-top: 헤더가 뷰포트 밖으로 나가면 표시 */}
       {showScrollTop && (

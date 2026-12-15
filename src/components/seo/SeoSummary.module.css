@@ -1,0 +1,80 @@
+/*
+ * 화면에 보이는 요약 본문 — 홈·감독·극장 상세 맨 아래.
+ *
+ * 예전엔 같은 내용을 1px clip(srOnly)으로 숨겨 크롤러만 읽게 했다. 구글은 숨긴 텍스트로
+ * 볼 수 있고, 네이버는 JS 없이 읽어서 서버 HTML의 첫 화면이 '불러오는 중…'뿐이었다(2026-12 점검).
+ * 이제는 사람에게도 보이는 마지막 섹션으로 둔다 — 지역 페이지의 극장 목록(AreaTheaterDirectory)과
+ * 같은 판단이다. 긴 목록은 <details>로 접어 둔다: 링크는 HTML에 그대로 있고, 사람이 열 수 있다.
+ */
+
+.section {
+  margin: var(--spacing-8) var(--gutter-sheet) var(--spacing-6);
+  padding-top: var(--spacing-6);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-sub);
+  font-size: var(--text-meta);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+@media (min-width: 1024px) {
+  .section {
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+.section h1 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--text-subtitle);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.section h2 {
+  margin: var(--spacing-5) 0 var(--spacing-2);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.section h3 {
+  margin: var(--spacing-3) 0 var(--spacing-1);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-text-body);
+}
+
+.section p {
+  margin: 0;
+}
+
+.section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.section a {
+  color: var(--color-text-body);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--color-border);
+}
+
+.section details {
+  margin-top: var(--spacing-2);
+}
+
+.section summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-text-body);
+}
+
+.section details[open] > summary {
+  margin-bottom: var(--spacing-2);
+}
