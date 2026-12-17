@@ -5,6 +5,8 @@ export interface LoginSheetState {
   /** 진입 맥락 카피 (예: "관심 영화로 등록하면 새 상영 소식을 알려드려요") */
   title?: string
   description?: string
+  /** 스스로 띄운 권유일 때 출처 — 있으면 시트가 수락·닫힘을 계측한다 (예: 'revisit_prompt') */
+  source?: string
   /** 로그인 후 돌아갈 경로. 생략 시 현재 경로 */
   returnTo?: string
 }

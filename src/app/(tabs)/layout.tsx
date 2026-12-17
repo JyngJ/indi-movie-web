@@ -8,6 +8,7 @@ import { SettingsPanel } from '@/components/map/SettingsPanel'
 import { useUIStore } from '@/store/uiStore'
 import { useIsDesktopLayout } from '@/hooks/useIsDesktopLayout'
 import { SurveyGate } from '@/components/domain/survey/SurveyGate'
+import { LoginPromptGate } from '@/components/auth/LoginPromptGate'
 import { FeedPanel } from '@/components/domain/favorites/FeedPanel'
 import { MyPanel } from '@/components/auth/MyPanel'
 
@@ -68,8 +69,10 @@ export default function TabsLayout({ children }: { children: ReactNode }) {
       {isDesktopLayout && <FeedPanel />}
       {isDesktopLayout && <MyPanel />}
 
-      {/* 재방문자 피드백 설문 — 2회차 이상 방문 + 미응답일 때만 15초 뒤 노출 */}
+      {/* 재방문자 피드백 설문 — 4·8·15회차 + 미응답일 때만 15초 뒤 노출 */}
       <SurveyGate />
+      {/* 비로그인 재방문자 로그인 권유 — 2회차 이상, 기기당 1회, 설문 차례인 방문은 건너뜀 */}
+      <LoginPromptGate />
     </>
   )
 }
