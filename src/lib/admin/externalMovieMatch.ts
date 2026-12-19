@@ -6,7 +6,8 @@
 // 같은 규칙을 쓰도록 공유하기 위해서다. 동작은 바꾸지 않았다.
 
 import type { AdminExternalMovie } from '@/types/admin'
-import { pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
+import { isIdentityCompatible, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
+import { narrowByPunctuatedTitle } from '@/lib/admin/titleEdition'
 import { normalizeLooseMovieTitle, normalizeMatchText } from '@/lib/text/movieTitleMatch'
 
 export function isYearMatch(movieYear: number | null | undefined, expectedYear?: number) {
@@ -90,8 +91,24 @@ export function pickRereleaseExternalMovie(title: string, movies: AdminExternalM
   return only
 }
 
-export function pickExactExternalMovie(title: string, movies: AdminExternalMovie[], expectedYear?: number, identity?: ListingIdentity) {
+/**
+ * @param punctuatedTitle 회차 원래 제목 중 ! ?가 있는 것(예: "베헤모스!"). 검색어는 문장부호를 뗀
+ *   "베헤모스"일 수 있어서 따로 받는다. 정확 단계의 동명 후보 중 문장부호까지 같은 게 한 편뿐이면
+ *   그 한 편으로 좁히되, 상영 시간·등급이 회차와 어긋나면 고르지 않는다(근거: titleEdition 주석).
+ */
+export function pickExactExternalMovie(
+  title: string,
+  movies: AdminExternalMovie[],
+  expectedYear?: number,
+  identity?: ListingIdentity,
+  punctuatedTitle?: string,
+) {
   const tiers = externalTitleTiers(title, movies)
+  const narrowed = narrowByPunctuatedTitle(punctuatedTitle, tiers.exact)
+  if (narrowed.length === 1 && narrowed.length < tiers.exact.length) {
+    const only = narrowed[0]
+    return isIdentityCompatible(only, identity) ? pickExternalMovieMatch(narrowed, expectedYear, identity) : undefined
+  }
   return pickExternalMovieMatch(tiers.exact, expectedYear, identity)
     ?? pickExternalMovieMatch(tiers.fuzzy, expectedYear, identity)
     ?? pickExternalMovieMatch(tiers.partial, expectedYear, identity)

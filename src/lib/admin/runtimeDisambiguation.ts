@@ -122,3 +122,22 @@ export function confirmsRereleaseByRuntime(
   if (listing.minAge != null && optionAge != null && listing.minAge !== optionAge) return false
   return true
 }
+
+/**
+ * 후보가 회차와 어긋나지 않는가 — 반증이 없으면 true.
+ * 상영 시간이 양쪽에 있으면 회차가 러닝타임보다 2분 넘게 짧거나 15분 넘게 길 때 어긋난다(광고 포함 범위는
+ * pickByRuntime의 경쟁 후보 범위와 같다). 관람 등급이 양쪽에 있고 다르면 어긋난다.
+ * 제목 문장부호로 동명 후보를 하나로 좁힌 뒤, 그 한 편이 회차와 모순되지 않는지 확인하는 데 쓴다.
+ */
+export function isIdentityCompatible(option: IdentityOption, listing: ListingIdentity | undefined): boolean {
+  if (!listing) return true
+  const runtime = listing.runtimeMinutes
+  const minutes = option.runtimeMinutes
+  if (runtime && minutes) {
+    const d = minutes - runtime
+    if (d < -RIVAL_SHORTER || d > RIVAL_LONGER) return false
+  }
+  const optionAge = certificationAge(option.certification)
+  if (listing.minAge != null && optionAge != null && listing.minAge !== optionAge) return false
+  return true
+}
