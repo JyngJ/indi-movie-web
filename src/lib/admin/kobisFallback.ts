@@ -17,6 +17,7 @@ import {
   pickExactExternalMovie,
   pickRereleaseExternalMovie,
 } from '@/lib/admin/externalMovieMatch'
+import { normalizeMatchText } from '@/lib/text/movieTitleMatch'
 import { kobisInfoToExternalMovie, type KobisMovieListItem, type KobisMovieSearcher } from '@/lib/kobis/searchMovie'
 
 /** 제목이 그럴듯한 후보가 이보다 많으면 상세를 다 부르지 않고 보류한다(호출량·오매칭 둘 다 막는다) */
@@ -98,6 +99,7 @@ function sameMovie(a: object, b: AdminExternalMovie) {
 /**
  * 제목 후보들을 순서대로 KOBIS에서 찾아 한 편을 고른다. 못 고르면 이유와 함께 보류.
  * - skipTitles: KMDb에 같은 제목이 있었던 제목 — KMDb가 일부러 보류한 동명 판단을 KOBIS가 뒤집지 않게 건너뛴다.
+ *   정규화 제목으로 비교한다 — "베헤모스"가 걸렸으면 "베헤모스!"도 같은 제목이다.
  */
 export async function resolveKobisFallbackMovie(
   titles: string[],
@@ -107,9 +109,10 @@ export async function resolveKobisFallbackMovie(
 ): Promise<KobisFallbackOutcome> {
   if (!searcher.enabled) return { reason: 'KOBIS fallback 꺼짐(키 없음 또는 키 오류)' }
 
+  const skipKeys = new Set(Array.from(skipTitles, (title) => normalizeMatchText(title)))
   let lastReason = 'KOBIS 후보 없음'
   for (const title of titles) {
-    if (skipTitles.has(title)) continue
+    if (skipKeys.has(normalizeMatchText(title))) continue
     try {
       const list = await searcher.list(title)
       if (!list.ok) {

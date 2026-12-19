@@ -19,8 +19,15 @@ import type {
 } from '@/types/admin'
 import { searchKmdbMovies } from '@/lib/admin/kmdb'
 import { pickKmdbAlternatives } from '@/lib/admin/kmdbAlternatives'
-import { confirmsRereleaseByRuntime, listingIdentity, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
-import { stripEditionSuffix, stripTrailingPunctuation } from '@/lib/admin/titleEdition'
+import { confirmsRereleaseByRuntime, isIdentityCompatible, listingIdentity, pickByRuntime, type ListingIdentity } from '@/lib/admin/runtimeDisambiguation'
+import {
+  firstPunctuatedTitle,
+  hasDistinguishingPunctuation,
+  matchesPunctuatedTitle,
+  narrowByPunctuatedTitle,
+  stripEditionSuffix,
+  stripTrailingPunctuation,
+} from '@/lib/admin/titleEdition'
 import {
   exactExternalTitleMatches,
   isYearMatch,
@@ -1276,13 +1283,22 @@ async function resolveMovieForApproval(
   const cached = cache?.get(cacheKey)
   if (cached) return cached
 
-  // KMDb에 같은 제목이 있었던 제목은 KOBIS로 다시 찾지 않는다 — KMDb가 동명이라 일부러 보류한 걸 뒤집지 않게
+  // KMDb에 같은 제목이 있었던 제목은 KOBIS로 다시 찾지 않는다 — KMDb가 동명이라 일부러 보류한 걸 뒤집지 않게.
+  // 정규화 제목으로 센다: "베헤모스!" 검색은 비고 "베헤모스" 검색만 동명 2편을 돌려줬을 때, 문자열이
+  // 다른 "베헤모스!"로 KOBIS가 그 보류를 뒤집어 kmdb_id 없는 행을 만들었다(2026-12-13).
   const kmdbTitleHits = new Set<string>()
+  // "베헤모스!"처럼 문장부호가 동명을 가르는 제목 — 검색어는 문장부호를 뗀 변형일 수 있어 따로 넘긴다
+  const punctuatedTitle = firstPunctuatedTitle(titles)
   try {
     for (const title of titles) {
       const externalMovies = await searchKmdbMovies(title)
-      if (exactExternalTitleMatches(title, externalMovies).length > 0) kmdbTitleHits.add(title)
-      const externalMovie = pickExactExternalMovie(title, externalMovies, expectedYear, identity)
+      const titleHits = exactExternalTitleMatches(title, externalMovies)
+      // "베헤모스!" 회차에 KMDb가 「베헤모스」(2015)만 돌려줬다면 그건 다른 영화다 — KOBIS 길을 막지 않는다
+      const relevantHits = punctuatedTitle
+        ? titleHits.filter((movie) => matchesPunctuatedTitle(punctuatedTitle, movie))
+        : titleHits
+      if (relevantHits.length > 0) kmdbTitleHits.add(normalizeMatchText(title))
+      const externalMovie = pickExactExternalMovie(title, externalMovies, expectedYear, identity, punctuatedTitle)
         // 제목에 연도가 박혀 있으면 그 연도가 맞는 것이므로 재상영 구제를 하지 않는다
         ?? (titleYear == null ? pickRereleaseExternalMovie(title, externalMovies, expectedYear) : undefined)
       if (!externalMovie) continue
@@ -1376,10 +1392,6 @@ function movieIdentity(movie: MovieRow) {
 }
 
 export function resolveMovieByTitle(title: string, movies: MovieRow[], expectedYear?: number, identity?: ListingIdentity): MovieRow | MovieRow[] | undefined {
-  const exactMatches = movies.filter((movie) => movie.title.trim() === title.trim())
-  const exact = pickMovieMatch(exactMatches, expectedYear, identity)
-  if (exact) return exact
-
   const normalizedTitle = normalizeMatchText(title)
   const looseTitle = normalizeLooseMovieTitle(title)
 
@@ -1389,7 +1401,36 @@ export function resolveMovieByTitle(title: string, movies: MovieRow[], expectedY
     normalizeLooseMovieTitle(movie.title) === looseTitle ||
     (movie.original_title ? normalizeLooseMovieTitle(movie.original_title) === looseTitle : false),
   )
+
+  const exactMatches = movies.filter((movie) => movie.title.trim() === title.trim())
+  // 「베헤모스」 회차는 극장이 「베헤모스!」의 느낌표를 빼먹은 것일 수 있다 — 문장부호만 다른 동명이
+  // DB에 같이 있으면 글자 그대로 같다는 이유만으로 고르지 않고 동명 판정(상영 시간·연도)에 넘긴다
+  const punctuationRival = exactMatches.length === 1 &&
+    looseMatches.some((movie) => movie !== exactMatches[0] && differsOnlyByPunctuation(title, movie))
+  if (!punctuationRival) {
+    const exact = pickMovieMatch(exactMatches, expectedYear, identity)
+    if (exact) return exact
+  }
+  // 정규화가 ! ?를 지워 「베헤모스!」(2026)와 「베헤모스」(2015)가 같은 제목으로 묶인다.
+  // 회차 제목에 문장부호가 있으면 문장부호까지 같은 한 편으로 좁힌다(근거: titleEdition 주석).
+  const asTitled = looseMatches.map((movie) => ({ movie, title: movie.title, originalTitle: movie.original_title }))
+  const narrowed = narrowByPunctuatedTitle(title, asTitled).map((entry) => entry.movie)
+  if (narrowed.length === 1 && narrowed.length < looseMatches.length) {
+    return isIdentityCompatible(movieIdentity(narrowed[0]), identity) ? pickMovieMatch(narrowed, expectedYear, identity) : undefined
+  }
+  // 반대 방향 — 문장부호만 다른 한 편(「베헤모스」 회차 ↔ DB 「베헤모스!」)은 극장이 느낌표를 빼먹은 것일 수도,
+  // 동명 다른 영화일 수도 있다. 상영 시간·등급이 어긋나면 붙이지 않는다.
+  if (looseMatches.length === 1 && differsOnlyByPunctuation(title, looseMatches[0])) {
+    if (!isIdentityCompatible(movieIdentity(looseMatches[0]), identity)) return undefined
+  }
   return pickMovieMatch(looseMatches, expectedYear, identity)
+}
+
+function differsOnlyByPunctuation(title: string, movie: MovieRow) {
+  const titled = { title: movie.title, originalTitle: movie.original_title }
+  const movieHas = hasDistinguishingPunctuation(movie.title) || hasDistinguishingPunctuation(movie.original_title ?? undefined)
+  if (hasDistinguishingPunctuation(title)) return !matchesPunctuatedTitle(title, titled)
+  return movieHas
 }
 
 function buildProviderMovieAliases(rows: Array<Pick<CandidateRow, 'raw_text' | 'matched_movie_id'>>) {
