@@ -38,6 +38,8 @@ describe('robots.txt 직렬화', () => {
     const body = serializeRobotsTxt(await buildRobots(), [DAUM_WEBMASTER_TOOL_LINE])
     expect(body).toContain('User-Agent: *\nAllow: /\nDisallow: /admin\n')
     expect(body).toContain('User-Agent: GPTBot\n')
+    expect(body).toContain('User-Agent: Amazonbot\n')
+    expect(body).toContain('User-Agent: SERankingBacklinksBot\n')
     expect(body).toMatch(/Sitemap: https:\/\/www\.xn--hq1bv8o5phw2d7wt\.com\/movie\/sitemap\/0\.xml\n/)
   })
 })

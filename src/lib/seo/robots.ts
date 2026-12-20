@@ -61,7 +61,9 @@ export async function buildRobots(): Promise<MetadataRoute.Robots> {
          훑을 때마다 캐시가 식은 페이지를 다시 그리게 되고, 그게 Vercel CPU로 나간다.
          robots.txt를 따르는 봇에만 통한다 — 무시하는 봇은 Vercel Firewall에서 막아야 한다. */
       {
-        userAgent: ['GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'meta-externalagent'],
+        /* Amazonbot(2026-12 추가): 한국어 검색 유입이 없고 Alexa·AI 학습용이다. 한 주에 상세 재렌더 534건 —
+           영화·극장 상세 ISR 쓰기의 약 4%였다. */
+        userAgent: ['GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'meta-externalagent', 'Amazonbot'],
         disallow: '/',
       },
       /* SEO 분석 도구 크롤러도 막는다(2026-12). 검색 노출·인용과 무관하게 타사 백링크 지표를
@@ -76,7 +78,9 @@ export async function buildRobots(): Promise<MetadataRoute.Robots> {
           'AhrefsBot', 'AhrefsSiteAudit',
           'rogerbot', 'DotBot',
           'MJ12bot',
-          'DataForSeoBot', 'serpstatbot', 'SeRankingBot', 'BLEXBot', 'Barkrowler',
+          // SE Ranking 백링크 봇의 토큰은 SERankingBacklinksBot이다 — SeRankingBot만 적었을 땐
+          // 일치하지 않아 2026-12 한 주에 1,164건(상세 재렌더 561건)이 그대로 들어왔다.
+          'DataForSeoBot', 'serpstatbot', 'SeRankingBot', 'SERankingBacklinksBot', 'BLEXBot', 'Barkrowler',
           'MegaIndex.ru', 'linkdexbot', 'SEOkicks',
         ],
         disallow: '/',
