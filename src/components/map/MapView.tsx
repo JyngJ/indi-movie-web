@@ -37,7 +37,7 @@ import { SEOUL_GU, SEOUL_DONG } from '@/data/seoul-areas'
 import { buildMapFilterFeedback, mapMovieFilterFailures, type MapMovieCriteria } from '@/lib/map/filterFeedback'
 import { useFilterFeedback } from '@/hooks/useFilterFeedback'
 import { useKstDate } from '@/hooks/useKstDate'
-import { getRegionFromCity, REGION_BOUNDS } from '@/lib/regions'
+import { REGION_BOUNDS, resolveTheaterRegion } from '@/lib/regions'
 import { buildRegionNotice } from '@/lib/map/regionNotice'
 import { getStoredRegion, setStoredRegion, subscribeStoredRegion } from '@/lib/regionStorage'
 import { useUIStore } from '@/store/uiStore'
@@ -473,7 +473,10 @@ const REGION_CENTERS: Record<string, { lat: number; lng: number }> = {
   '세종': { lat: 36.4800, lng: 127.2400 },
 }
 
-function getRegionGroup(city: string, theater?: Theater): string {
+function getRegionGroup(rawCity: string, theater?: Theater): string {
+  // city가 빈 극장 9곳(단양·목포·태백 등)은 주소로 지역을 찾는다 — 못 찾으면 '기타' 클러스터가
+  // 한국 중심 폴백 좌표(대청호 부근)에 떠서 "기타" 핀이 생겼다. 극장 상세와 같은 리졸버를 쓴다.
+  const city = rawCity || (theater ? resolveTheaterRegion(rawCity, theater.address) : '')
   // address가 "경기도"로 시작하면 위도로 경기도 남부/북부 판단
   if (theater?.address?.startsWith('경기도')) {
     const lat = theater?.lat ?? 37.5
@@ -1838,7 +1841,7 @@ export default function MapView() {
     for (const theater of theaters) {
       const matches = (theaterPosterMovies.get(theater.id) ?? []).filter((m) => m.matchesFilter)
       if (matches.length === 0) continue
-      const region = getRegionFromCity(theater.city ?? '')
+      const region = resolveTheaterRegion(theater.city, theater.address)
       if (!filters.regionId || region === filters.regionId) {
         inRegion += 1
         for (const m of matches) inRegionShowtimes += m.showtimeCount
@@ -2225,7 +2228,7 @@ export default function MapView() {
     if (matchedTheaters.length === 0) return
 
     if (filters.regionId) {
-      const regionTheaters = matchedTheaters.filter(t => getRegionFromCity(t.city) === filters.regionId)
+      const regionTheaters = matchedTheaters.filter(t => resolveTheaterRegion(t.city, t.address) === filters.regionId)
       if (regionTheaters.length > 0) matchedTheaters = regionTheaters
       else {
         const rb = REGION_BOUNDS[filters.regionId]
@@ -2282,7 +2285,7 @@ export default function MapView() {
 
     // 지역 변경 → 즉시 zoom
     if (newFilters.regionId !== prevFilters.regionId && newFilters.regionId) {
-      const regionTheaters = theatersRef.current.filter(t => getRegionFromCity(t.city) === newFilters.regionId)
+      const regionTheaters = theatersRef.current.filter(t => resolveTheaterRegion(t.city, t.address) === newFilters.regionId)
       if (regionTheaters.length > 0) {
         if (regionTheaters.length === 1) {
           springFlyTo(map, [regionTheaters[0].lat, regionTheaters[0].lng], Math.max(map.getZoom(), 14))
