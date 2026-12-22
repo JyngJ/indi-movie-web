@@ -7,6 +7,7 @@ import Image from 'next/image'
 import { SectionHeader, FabRound, Icon, Divider, LoadingStatus, Tabs, Toast } from '@/components/primitives'
 import { AllMoviesGrid, ALL_MOVIES_GRID_ANCHOR_ID } from '@/components/domain/AllMoviesGrid'
 import { navStart } from '@/components/domain/RouteProgressBar'
+import { activeMovieSubtitle } from '@/lib/activeMovieSubtitle'
 import { AnniversarySection } from '@/components/domain/AnniversarySection'
 import { CurationSectionRow, CurationSectionSkeleton } from '@/components/domain/CurationSectionRow'
 import { FavoriteMoviesSection } from '@/components/domain/favorites/FavoriteMoviesSection'
@@ -192,10 +193,12 @@ function FestivalBannerCard({ festival, today, isDesktop, onClick }: { festival:
   )
 }
 
-export default function FilmsPage({ showFeedAd = false, seoSummary }: {
+export default function FilmsPage({ showFeedAd = false, seoSummary, initialActiveMovieCount }: {
   showFeedAd?: boolean
   /** 서버가 그린 보이는 요약 본문(page.tsx) — 피드 맨 아래, 레일·탭바 여백 안에 둔다 */
   seoSummary?: ReactNode
+  /** 서버가 센 전국 상영작 수 — 클라이언트 조회가 끝나기 전 부제에만 쓴다 */
+  initialActiveMovieCount?: number
 }) {
   const router = useRouter()
   const isDesktopLayout = useIsDesktopLayout()
@@ -348,7 +351,8 @@ export default function FilmsPage({ showFeedAd = false, seoSummary }: {
   const { data: movies = [], isLoading: moviesLoading, isError: moviesFailed } = useMovies()
   const { data: theaters = [], isLoading: theatersLoading } = useTheaters()
   const { data: curationLists = [], isLoading: curationListsLoading } = useCurationLists()
-  const { data: activeMovieIds = [], isLoading: activeMoviesLoading, isFetching: activeMoviesFetching, isError: activeMoviesFailed } = useActiveMovieIdsByRegion(selectedRegion)
+  const { data: activeMovieIdsData, isLoading: activeMoviesLoading, isFetching: activeMoviesFetching, isError: activeMoviesFailed } = useActiveMovieIdsByRegion(selectedRegion)
+  const activeMovieIds = activeMovieIdsData ?? []
   const { data: movieTheaterPairs = [], isLoading: movieTheaterPairsLoading } = useActiveMovieTheaterPairs(selectedRegion)
   const { data: filmRankingRow } = useFilmRankings()
   const { data: clickRankings, isLoading: clickRankingsLoading } = useClickRankings()
@@ -641,9 +645,11 @@ export default function FilmsPage({ showFeedAd = false, seoSummary }: {
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
   }
 
-  const subtitle = selectedRegion
-    ? `${selectedRegion}에서 지금 만날 수 있는 영화 ${activeMovieIds.length}편`
-    : `지금 만날 수 있는 영화 ${activeMovieIds.length}편`
+  // 서버가 센 값은 전국 기준이라 지역을 고른 동안에는 쓰지 않는다
+  const subtitle = activeMovieSubtitle(
+    selectedRegion,
+    activeMovieIdsData?.length ?? (selectedRegion ? undefined : initialActiveMovieCount),
+  )
 
   return (
     <ExpandAllContext.Provider value={gridForced}>

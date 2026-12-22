@@ -58,7 +58,8 @@ export function ScreeningIndexSeoContent({
 
       {data.movies.length > 0 && (
         <>
-          <h2>오늘 상영 중인 독립·예술영화 ({data.movies.length}편)</h2>
+          {/* data.movies는 오늘 이후 예정 전체라 "오늘"로 쓰면 과장된다 */}
+          <h2>현재 상영·예정 독립·예술영화 ({data.movies.length}편)</h2>
           {collapse(`상영작 ${data.movies.length}편 모두 보기`, <ul>
             {data.movies.map((m) => (
               <li key={m.id}>
