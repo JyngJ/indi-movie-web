@@ -22,7 +22,7 @@ export default async function Home() {
   const listSchema = toScreeningListSchema(
     data,
     BASE_URL,
-    '오늘 상영 중인 독립·예술영화',
+    '현재 상영·예정 독립·예술영화',
   )
 
   return (
@@ -44,6 +44,7 @@ export default async function Home() {
           서버 HTML 첫 화면엔 아직 없다 — 이 섹션이 서버 HTML에서 보이는 본문을 맡는다. */}
       <FilmsClient
         showFeedAd={process.env.VERCEL_ENV === 'production'}
+        initialActiveMovieCount={data.movies.length}
         seoSummary={
           <ScreeningIndexSeoContent
             visible

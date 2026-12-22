@@ -127,7 +127,7 @@ export default async function FilmsAreaPage({
   const listSchema = toScreeningListSchema(
     data,
     BASE_URL,
-    `${region} 독립·예술영화관 오늘 상영작`,
+    `${region} 독립·예술영화관 현재 상영·예정작`,
   )
   /* 아래 본문에 실제로 있는 문답만 스키마로도 낸다 — 답변형 AI가 그대로 인용할 수 있게 */
   const faqSchema = toFaqSchema([
@@ -268,7 +268,7 @@ export default async function FilmsAreaPage({
           {data.movies.length > 0 && (
             <section style={{ marginTop: 'var(--spacing-6)' }}>
               <h2 style={{ margin: '0 0 var(--spacing-2)', fontSize: 'var(--text-subtitle)', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                오늘 상영 중인 독립영화
+                현재 상영·예정 독립영화
               </h2>
               <p style={{ margin: 0, fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'var(--color-text-sub)' }}>
                 {data.movies.map((m, i) => (
