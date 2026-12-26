@@ -23,6 +23,11 @@ describe('shouldIndexMovie', () => {
     expect(shouldIndexMovie({ ...empty, pastScreeningDays: 2 })).toBe(false)
   })
 
+  it('2주 구간 밖에만 상영이 있어도 색인', () => {
+    expect(shouldIndexMovie({ ...empty, hasLaterScreening: true })).toBe(true)
+    expect(shouldIndexMovie({ ...empty, hasLaterScreening: false })).toBe(false)
+  })
+
   it('robots — 색인 대상이면 기본값, 아니면 noindex·follow', () => {
     expect(robotsForMovie(rich)).toBeUndefined()
     expect(robotsForMovie({ ...rich, sameDirectorNowShowing: 0 })).toEqual({ index: false, follow: true })
