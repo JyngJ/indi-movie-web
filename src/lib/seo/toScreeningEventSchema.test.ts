@@ -37,7 +37,12 @@ describe('toScreeningEventSchema', () => {
     expect(result[0]).toMatchObject({
       '@type': 'ScreeningEvent',
       startDate: '2026-07-05T19:30:00+09:00',
-      location: { '@type': 'MovieTheater', name: '인디극장', address: '서울시 마포구' },
+      location: {
+        '@type': 'MovieTheater',
+        '@id': 'https://example.com/films/theater/t1#theater',
+        name: '인디극장',
+        address: '서울시 마포구',
+      },
       offers: { '@type': 'Offer', url: 'https://book.example/1' },
       workPresented: { '@type': 'Movie', name: '화양연화', url: 'https://example.com/movie/m1' },
     })

@@ -1,5 +1,6 @@
 import type { MovieTheaterEntry } from '@/lib/catalog/getMovieTheaterShowtimes'
 import { addDaysIso } from '@/lib/date'
+import { theaterSchemaId } from './toTheaterSchema'
 
 /** JSON-LD 크기 폭주 방지 — 가까운 날짜순 상한 */
 export const MAX_SCREENING_EVENTS = 50
@@ -23,6 +24,7 @@ export function toScreeningEventSchema(
   const flat = entries.flatMap((entry) =>
     entry.dateGroups.flatMap((group) =>
       group.showtimes.map((st) => ({
+        theaterId: entry.theaterId,
         theaterName: entry.theaterName,
         theaterAddress: entry.theaterAddress,
         date: group.date,
@@ -45,8 +47,10 @@ export function toScreeningEventSchema(
         name: movie.title,
         url: movieUrl,
       },
+      /* 극장 상세의 MovieTheater와 같은 @id — 회차가 어느 극장인지 검색엔진이 한 대상으로 묶을 수 있게 */
       location: {
         '@type': 'MovieTheater',
+        '@id': theaterSchemaId(show.theaterId, baseUrl),
         name: show.theaterName,
         address: show.theaterAddress,
       },
