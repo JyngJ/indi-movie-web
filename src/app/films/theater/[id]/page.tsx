@@ -6,6 +6,8 @@ import { formatTheaterScheduleSnippet } from '@/lib/seo/theaterScheduleSnippet'
 import { resolveTheaterRegion } from '@/lib/regions'
 import { TheaterBody } from './TheaterBody'
 import { ogImageUrl } from '@/lib/og/cards'
+import { robotsForTheater } from '@/lib/seo/indexPolicy'
+import { getFestivalOnlyVenueIdsCached } from '@/lib/seo/getFestivalOnlyVenues'
 
 /* 예전엔 `force-dynamic`이었다 — 직진입 hydration 스톨(#247, HANDOFF 3.9)의 완화책으로
    넣었던 것이다. 그런데 방문마다 서버 렌더가 돌아 Vercel Fluid Active CPU 한도를 넘겼고,
@@ -50,7 +52,10 @@ export async function generateMetadata({
   /* 상영이 없는 극장은 설명이 "극장명 상영 정보. 주소"(약 25자)뿐이라 스니펫이
      비어 보였다(Bing 웹마스터 'Meta descriptions too short' 7건). 두 갈래 모두
      페이지에 실제로 있는 정보(회차·예매 링크·위치·갱신 주기)로 채운다. */
-  const { date, rows } = await getTheaterTodaySchedule(theater.id)
+  const [{ date, rows }, festivalOnlyVenueIds] = await Promise.all([
+    getTheaterTodaySchedule(theater.id),
+    getFestivalOnlyVenueIdsCached(),
+  ])
   /* 상영이 있으면 날짜·회차 시각을 맨 앞에 둔다(2026-12) — 극장 이름 검색에서 6~10위·CTR 0.2%였다.
      공식 사이트 스니펫이 못 주는 "그날 몇 시에 무엇을"이 잘리지 않게 앞에 싣는다.
      날짜를 꼭 붙이는 이유는 theaterScheduleSnippet.ts 주석. */
@@ -85,6 +90,8 @@ export async function generateMetadata({
     alternates: {
       canonical: url,
     },
+    /* 영화제 행사 장소(일반 상영 기록 없이 영화제 장소로만 쓰인 곳)는 색인 제외 — indexPolicy.ts */
+    robots: robotsForTheater({ festivalOnlyVenue: festivalOnlyVenueIds.includes(theater.id) }),
   }
 }
 
