@@ -120,11 +120,11 @@ export function TheaterSeoContent({
         <>
           <h2>{theater.name} 새 상영 일정 확인하기</h2>
           <p>
-            새 상영 일정은 극장 공식 채널에 먼저 올라와요.
+            새 상영 일정은 극장 사이트와 인스타그램에 먼저 올라와요.
             {theater.website && (
               <>
                 {' '}
-                <a href={theater.website} target="_blank" rel="noopener noreferrer">{theater.name} 공식 사이트</a>
+                <a href={theater.website} target="_blank" rel="noopener noreferrer">{theater.name} 사이트</a>
               </>
             )}
             {theater.website && theater.instagramUrl ? ' ·' : ''}

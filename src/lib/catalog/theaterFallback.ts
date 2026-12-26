@@ -80,6 +80,13 @@ export interface NearbyTheater {
 export const NEARBY_LIMIT = 3
 export const NEARBY_MAX_KM = 50
 
+/** "100m 안" · "430m" · "3.2km" — 같은 건물의 극장(좌표가 거의 같음)이 "0m"로 보이지 않게 한다 */
+export function formatNearbyDistance(km: number): string {
+  if (km < 0.1) return '100m 안'
+  if (km < 1) return `${Math.round(km * 1000)}m`
+  return `${km.toFixed(1)}km`
+}
+
 /** 오늘 상영이 있는 다른 극장 중 가까운 순 */
 export function nearestTheatersShowingToday(
   origin: { id: string; lat: number | null; lng: number | null },
@@ -100,7 +107,7 @@ export function nearestTheatersShowingToday(
     .map(({ t, km }) => ({
       id: t.id,
       name: t.name,
-      distance: km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`,
+      distance: formatNearbyDistance(km),
       todayMovieCount: t.todayMovieCount,
     }))
 }

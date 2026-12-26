@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearestTheatersShowingToday, summarizeTheaterPastMovies } from './theaterFallback'
+import { formatNearbyDistance, nearestTheatersShowingToday, summarizeTheaterPastMovies } from './theaterFallback'
 
 describe('summarizeTheaterPastMovies', () => {
   const today = '2026-12-27'
@@ -36,5 +36,13 @@ describe('nearestTheatersShowingToday', () => {
     expect(out.map((t) => t.id)).toEqual(['near', 'mid'])
     expect(out[0].distance).toMatch(/^\d+m$/)
     expect(out[1].distance).toMatch(/^\d+\.\dkm$/)
+  })
+})
+
+describe('formatNearbyDistance', () => {
+  it('100m 미만은 "100m 안", 1km 미만은 m, 그 위는 km 한 자리', () => {
+    expect(formatNearbyDistance(0)).toBe('100m 안')
+    expect(formatNearbyDistance(0.43)).toBe('430m')
+    expect(formatNearbyDistance(3.24)).toBe('3.2km')
   })
 })
