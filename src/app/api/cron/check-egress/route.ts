@@ -24,6 +24,8 @@ export async function GET(request: Request) {
     await notifyEgressAnomaly(result)
     return Response.json(result)
   } catch (error) {
+    // 응답 본문은 로그에 안 남아서, 실패 원인을 런타임 로그에서 볼 수 있게 남긴다.
+    console.error('[check-egress] 점검 실패:', error instanceof Error ? error.message : error)
     return Response.json(
       { error: error instanceof Error ? error.message : '점검 실패' },
       { status: 500 },
