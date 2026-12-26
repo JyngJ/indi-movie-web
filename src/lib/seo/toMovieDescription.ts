@@ -1,4 +1,5 @@
 import { truncateSnippet } from './truncateSnippet'
+import { formatKoreanDate } from './theaterScheduleSnippet'
 
 /**
  * 영화 상세 meta description 생성.
@@ -43,6 +44,11 @@ export interface MovieDescriptionInput {
    * 넘기지 않으면 지역 없이 예전 문장 그대로다.
    */
   theaterRegions?: string[] | null
+  /**
+   * 2주 구간 안 상영이 없을 때(theaterNames가 `[]`) 그 뒤의 첫 상영 — 날짜와 극장 문구
+   * (laterScreeningTheaterText). 있으면 "상영 일정이 없다" 대신 첫 상영을 싣는다.
+   */
+  laterScreening?: { date: string; theaterText: string } | null
 }
 
 /** 설명에 이름을 실을 지역 수 — 넘으면 "등" */
@@ -95,11 +101,20 @@ function buildIdentity(input: MovieDescriptionInput): string {
 }
 
 /** 상영 여부에 따라 달라지는 뒷문장. 극장 이름이 들어가 편마다 또 한 번 갈린다. */
-function buildScreening(theaterNames: string[] | null, theaterRegions?: string[] | null): string {
+function buildScreening(
+  theaterNames: string[] | null,
+  theaterRegions?: string[] | null,
+  laterScreening?: MovieDescriptionInput['laterScreening'],
+): string {
   if (theaterNames === null) {
     // 상영 여부를 모르는 호출부 — 있다고도 없다고도 하지 않는다
     // writing-audit-ignore — SEO 메타는 문어체를 허용한다
     return '전국 독립·예술영화관의 상영 극장과 회차 시간, 예매 링크를 영화볼지도에서 확인하세요.'
+  }
+
+  if (theaterNames.length === 0 && laterScreening) {
+    // writing-audit-ignore — SEO 메타는 문어체를 허용한다
+    return `${formatKoreanDate(laterScreening.date)}부터 ${laterScreening.theaterText}에서 상영 예정입니다. 극장별 회차 시간과 예매 링크를 확인하세요.`
   }
 
   if (theaterNames.length === 0) {
@@ -124,7 +139,7 @@ export function toMovieDescription(input: MovieDescriptionInput): string {
   const theaterNames = input.theaterNames == null
     ? null
     : cleanList(input.theaterNames, Number.MAX_SAFE_INTEGER)
-  const base = `${buildIdentity(input)} ${buildScreening(theaterNames, input.theaterRegions)}`
+  const base = `${buildIdentity(input)} ${buildScreening(theaterNames, input.theaterRegions, input.laterScreening)}`
 
   // 시놉시스는 남는 자리에만 덧붙인다. 자리가 빠듯하면 통째로 생략해
   // "…" 한 조각만 붙는 지저분한 꼬리를 만들지 않는다.

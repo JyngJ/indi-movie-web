@@ -136,4 +136,16 @@ describe('toMovieDescription — 상영 지역', () => {
     expect(toMovieDescription(base)).toContain('전국 독립·예술영화관 3곳에서 상영 중입니다')
     expect(toMovieDescription({ ...base, theaterRegions: ['기타'] })).toContain(' 전국 독립·예술영화관 3곳에서')
   })
+
+  it('2주 구간 안 상영이 없고 그 뒤 상영이 있으면 첫 상영 날짜·극장을 싣는다', () => {
+    const result = toMovieDescription({
+      title: '월 스트리트',
+      year: 1987,
+      director: ['올리버 스톤'],
+      theaterNames: [],
+      laterScreening: { date: '2027-01-16', theaterText: 'KU시네마테크' },
+    })
+    expect(result).toContain('1월 16일 (토)부터 KU시네마테크에서 상영 예정입니다')
+    expect(result).not.toContain('예정된 상영 일정은 없습니다')
+  })
 })

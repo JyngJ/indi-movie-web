@@ -11,6 +11,8 @@ import { robotsForMovie } from '@/lib/seo/indexPolicy'
 import { getSimilarityPool } from '@/lib/catalog/getSimilarityPool'
 import { pickSimilarNowShowing } from '@/lib/catalog/similarNowShowing'
 import { getPastScreenings } from '@/lib/catalog/getPastScreenings'
+import { getLaterScreening } from '@/lib/catalog/getLaterScreening'
+import { laterScreeningTheaterText } from '@/lib/catalog/laterScreening'
 
 /* 매 요청 SSR이던 화면이다(force-dynamic). 검색 유입 1위 경로라 요청 수 × 렌더가
    그대로 Vercel Fluid Active CPU로 나갔다 — 2026-09 무료 한도(4h)를 넘겼다.
@@ -63,6 +65,10 @@ export async function generateMetadata({
   /* 영화 + 지역 검색("서울의 밤 상영관 서울")에 걸리게 극장마다의 지역을 함께 넘긴다 */
   const theaterRegions = [...new Map(showtimes.map((t) => [t.theaterName, getRegionFromAddress(t.theaterAddress)])).values()]
 
+  /* 2주 구간에 상영이 없으면 그 뒤 첫 상영을 본다 — 홈 "현재 상영·예정" 목록에서 들어온 영화가
+     "상영 없음"으로 보이지 않게(laterScreening.ts) */
+  const later = showtimes.length > 0 ? null : await getLaterScreening(id)
+
   const title = toMovieTitle(movie.title, theaterNames.length)
   /* 설명은 감독·연도·국가·장르로 먼저 편을 특정한다 — 시놉시스가 없는 11%가
      예전엔 서로 똑같은 문장이 돼 네이버 "동일 설명문" 진단에 걸렸다. */
@@ -76,6 +82,7 @@ export async function generateMetadata({
     synopsis: movie.synopsis,
     theaterNames,
     theaterRegions,
+    laterScreening: later ? { date: later.date, theaterText: laterScreeningTheaterText(later) } : null,
   })
   const url = `/movie/${id}`
 
@@ -98,10 +105,11 @@ export async function generateMetadata({
     alternates: {
       canonical: url,
     },
-    /* 상영이 없으면 색인에서 빼되, 지난 상영이 3일 이상이거나 시놉시스가 있고 같은 감독 영화가
+    /* 상영이 없으면 색인에서 빼되, 2주 뒤 상영이 잡혀 있거나 지난 상영이 3일 이상이거나 시놉시스가 있고 같은 감독 영화가
        상영 중이면 연다 — 사이트맵(movie/sitemap.ts · getReopenedMovies)과 같은 기준(indexPolicy) */
     robots: robotsForMovie({
       hasUpcoming: showtimes.length > 0,
+      hasLaterScreening: later !== null,
       synopsisLength: movie.synopsis?.trim().length ?? 0,
       sameDirectorNowShowing: showtimes.length > 0
         ? 0

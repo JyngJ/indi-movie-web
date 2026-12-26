@@ -38,8 +38,15 @@ export const REOPEN_MIN_SYNOPSIS_CHARS = 80
    (2026-11-16 실측: 상영 예정 없이 기록만 있는 271편 중 84편). 기록은 2026-10-13부터라 날이 갈수록 늘어난다. */
 export const REOPEN_MIN_PAST_SCREENING_DAYS = 3
 
+/* 3단계 (2026-12): 2주 구간 밖에만 상영이 있는 영화를 연다.
+   홈·지역 목록("현재 상영·예정")은 오늘 이후 모든 상영을 세는데 영화 상세는 2주 구간만 봐서,
+   1월 특별전처럼 미리 열린 영화가 목록에서 눌러 들어가면 "예정된 상영이 없어요" + noindex였다
+   (2026-12-26 실측 15편). 상세가 첫 상영 날짜·극장을 싣게 됐으니(laterScreening.ts) 빈 틀이 아니다. */
+
 export interface MovieIndexFacts {
   hasUpcoming: boolean
+  /** 2주 구간 밖에 상영이 있는지(getLaterScreening). 모르는 호출부는 빼도 된다 */
+  hasLaterScreening?: boolean
   synopsisLength: number
   /** 지금 상영 중인 같은 감독 영화 수 */
   sameDirectorNowShowing: number
@@ -48,7 +55,7 @@ export interface MovieIndexFacts {
 }
 
 export function shouldIndexMovie(f: MovieIndexFacts): boolean {
-  if (f.hasUpcoming) return true
+  if (f.hasUpcoming || f.hasLaterScreening) return true
   if (f.pastScreeningDays >= REOPEN_MIN_PAST_SCREENING_DAYS) return true
   return f.synopsisLength >= REOPEN_MIN_SYNOPSIS_CHARS && f.sameDirectorNowShowing > 0
 }

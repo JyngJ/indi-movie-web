@@ -8,6 +8,7 @@ import { FavoriteActionRow } from '@/components/domain/favorites/FavoriteActionR
 import { trackEvent } from '@/lib/analytics/client'
 import { similarReasonLabel, type SimilarPick } from '@/lib/catalog/similarNowShowing'
 import type { PastScreeningView } from '@/lib/catalog/pastScreenings'
+import { laterScreeningHeadline, laterScreeningTheaterText, type LaterScreening } from '@/lib/catalog/laterScreening'
 
 const POSTER_W = 104
 const POSTER_H = 156
@@ -21,15 +22,18 @@ const PAST_COLLAPSED_COUNT = 3
  *  2) 지난 상영 — 어느 극장에서 언제 상영했는지(screening_days, 2026-11). 이 사이트에만 있는 본문이라
  *     색인을 다시 여는 근거다(indexPolicy). 극장 이름은 극장 상세로 이어 검색 로봇이 따라가게 한다.
  *     극장은 3곳만 보이고 나머지는 접는다. 접힌 줄도 HTML에는 남겨(hidden) 크롤러가 읽는다.
+ *  0) 2주 구간 밖에 상영이 잡혀 있으면(2026-12) 알림 안내 대신 첫 상영 날짜·극장을 먼저 말한다.
+ *     홈 "현재 상영·예정" 목록에서 들어온 사람에게 "예정된 상영이 없어요"는 틀린 말이었다.
  *  3) 지금 상영 중인 영화 중 감독이 같거나 장르가 겹치는 것(pickSimilarNowShowing). 고를 게 없으면 칸을 비운다.
  * 목록은 서버가 골라 넘긴다 — HTML에 링크가 실려야 검색 로봇이 따라간다.
  */
 export function NoScreeningPanel({
-  movie, similar, past = null, isDesktop,
+  movie, similar, past = null, later = null, isDesktop,
 }: {
   movie: { id: string; title: string }
   similar: SimilarPick[]
   past?: PastScreeningView | null
+  later?: LaterScreening | null
   isDesktop: boolean
 }) {
   const gutter = isDesktop ? 0 : 'var(--gutter)'
@@ -42,8 +46,10 @@ export function NoScreeningPanel({
         <EmptyState
           variant="block"
           paddingY={24}
-          message="지금은 예정된 상영이 없어요"
-          description="관심 영화에 넣어 두면 다시 상영할 때 소식에서 알려 드려요"
+          message={later ? laterScreeningHeadline(later) : '지금은 예정된 상영이 없어요'}
+          description={later
+            ? `${laterScreeningTheaterText(later)}에서 상영해요. 관심 영화에 넣어 두면 새 상영 소식을 알려 드려요`
+            : '관심 영화에 넣어 두면 다시 상영할 때 소식에서 알려 드려요'}
           action={<FavoriteActionRow type="movie" id={movie.id} label={movie.title} style={{ width: 280, maxWidth: '100%' }} />}
         />
       </CardContainer>
