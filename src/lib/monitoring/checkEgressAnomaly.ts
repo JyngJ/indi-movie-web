@@ -1,8 +1,11 @@
 const SUPABASE_PROJECT_REF = 'pkmgloiixwvhitqpcfyc'
 const MANAGEMENT_API_BASE = 'https://api.supabase.com/v1'
 
-/** 정상 트래픽 기준 넉넉히 잡은 상한 — 2026-08-09 스파이크(movies 5만건/일)를 훨씬 밑도는 값 */
-const PATH_REQUEST_THRESHOLD = 5000
+/**
+ * 경로별 24시간 요청 수 상한. 2026-08-09 스파이크(movies 5만건/일)를 훨씬 밑돌게 잡는다.
+ * 2026-12-26 실측 정상치가 showtimes GET 7,460회라 5,000에서 10,000으로 올렸다.
+ */
+const PATH_REQUEST_THRESHOLD = 10000
 
 interface PathCount {
   path: string
