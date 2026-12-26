@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { TheaterScreenings } from '@/lib/seo/getTheaterScreenings'
 import type { Theater } from '@/types/api'
+import type { TheaterFallback } from '@/lib/seo/getTheaterFallback'
 import styles from './SeoSummary.module.css'
 
 /** 'YYYY-MM-DD' → '8월 12일 (수)' */
@@ -21,11 +22,14 @@ export function TheaterSeoContent({
   theater,
   data,
   neighborhood,
+  fallback,
 }: {
   theater: Theater
   data: TheaterScreenings
   /** 이 극장이 속한 동네 페이지 — 있으면 같은 동네 극장 모음으로 링크한다 */
   neighborhood?: { name: string; href: string }
+  /** 예정된 상영이 없을 때만 — 지난 상영작·근처 오늘 상영 극장 (getTheaterFallback) */
+  fallback?: TheaterFallback
 }) {
   const today = data.days.find((d) => d.date === data.date)
   const todayTitles = today?.movies.map((m) => m.movieTitle) ?? []
@@ -76,6 +80,61 @@ export function TheaterSeoContent({
               </div>
             ))}
           </details>
+        </>
+      )}
+
+      {/* 예정된 상영이 없을 때의 대체 본문(2026-12) — 같은 틀의 빈 페이지가 되지 않게
+          이 극장만의 기록·근처에서 지금 볼 수 있는 곳·새 일정이 먼저 올라오는 곳을 싣는다 */}
+      {fallback && fallback.pastMovies.length > 0 && (
+        <>
+          <h2>{theater.name}에서 지난번에 상영한 영화</h2>
+          <ul>
+            {fallback.pastMovies.map((m) => (
+              <li key={m.movieId}>
+                <Link href={`/movie/${m.movieId}`}>
+                  {m.movieTitle}
+                  {m.year ? ` (${m.year})` : ''}
+                </Link>
+                {` · ${m.period}`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {fallback && fallback.nearby.length > 0 && (
+        <>
+          <h2>근처에서 오늘 상영하는 극장</h2>
+          <ul>
+            {fallback.nearby.map((t) => (
+              <li key={t.id}>
+                <Link href={`/films/theater/${t.id}`}>{t.name}</Link>
+                {` · ${t.distance} · 오늘 ${t.todayMovieCount}편`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {fallback && (theater.website || theater.instagramUrl) && (
+        <>
+          <h2>{theater.name} 새 상영 일정 확인하기</h2>
+          <p>
+            새 상영 일정은 극장 공식 채널에 먼저 올라와요.
+            {theater.website && (
+              <>
+                {' '}
+                <a href={theater.website} target="_blank" rel="noopener noreferrer">{theater.name} 공식 사이트</a>
+              </>
+            )}
+            {theater.website && theater.instagramUrl ? ' ·' : ''}
+            {theater.instagramUrl && (
+              <>
+                {' '}
+                <a href={theater.instagramUrl} target="_blank" rel="noopener noreferrer">{theater.name} 인스타그램</a>
+              </>
+            )}
+          </p>
         </>
       )}
 
