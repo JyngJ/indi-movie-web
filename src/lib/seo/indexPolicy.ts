@@ -69,3 +69,25 @@ export function sitemapLastModified(updatedAt: string, lastScreeningDate: string
   const screened = new Date(`${lastScreeningDate}T00:00:00+09:00`)
   return (screened > updated ? screened : updated).toISOString()
 }
+
+/* 영화제 행사 장소 (2026-12).
+   영화제 장소로만 등록된 곳(부산국제영화제의 CGV·롯데시네마 센텀시티, 신세계백화점, 동서대 강당,
+   정동진독립영화제의 초등학교 운동장 등)이 극장 목록에 섞여 있었다. 일반 상영 기록이 한 번도 없어
+   극장 상세가 "등록된 상영이 없어요"뿐이고, 지역 페이지의 "독립·예술영화관 N곳"에도 끼어 숫자를 부풀렸다.
+   기준은 이름이 아니라 데이터다: 영화제 장소(festival_theaters)로 쓰였고 일반 상영(showtimes·screening_days)이
+   한 번도 없으면 행사 장소로 본다. 일반 상영이 한 번이라도 잡히면 다음 렌더에서 자동으로 극장으로 돌아온다. */
+export function festivalOnlyVenueIds(
+  festivalTheaterIds: Iterable<string>,
+  theaterIdsWithScreenings: ReadonlySet<string>,
+): Set<string> {
+  const venues = new Set<string>()
+  for (const id of festivalTheaterIds) {
+    if (!theaterIdsWithScreenings.has(id)) venues.add(id)
+  }
+  return venues
+}
+
+/** 극장 상세 robots — 행사 장소면 색인 제외 + 링크는 따라가게, 아니면 기본값 */
+export function robotsForTheater(f: { festivalOnlyVenue: boolean }): RobotsDirective | undefined {
+  return robotsForScreenings(!f.festivalOnlyVenue)
+}

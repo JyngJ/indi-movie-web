@@ -4,6 +4,7 @@ import { getIndexableMovies } from '@/lib/seo/getIndexableMovies'
 import { getRegionFromCity, REGIONS } from '@/lib/regions'
 import { neighborhoodPath, neighborhoodsWithTheaters } from '@/lib/seo/neighborhoods'
 import { festivalViewPath, listFestivalViews } from '@/lib/festival/festivalView'
+import { getFestivalOnlyVenueIds } from '@/lib/seo/getFestivalOnlyVenues'
 
 // 24h였던 걸 1h로 단축 — /theater/[id]와 동일한 주기. 빌드 시점에 조회가 일시적으로
 // 비정상이었을 때 그 결과가 하루 종일 박제되는 걸 막는다(throw 처리와 함께 동작).
@@ -40,7 +41,7 @@ async function fetchWithRetry<T>(
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createSupabaseServerClient()
 
-  const [theaters, indexableMovies, festivals] = await Promise.all([
+  const [allTheaters, indexableMovies, festivals, venueIds] = await Promise.all([
     fetchWithRetry<{ id: string; updated_at: string; city: string | null; address: string | null }>('theaters', () => supabase.from('theaters').select('id, updated_at, city, address'), true),
     // 감독은 상영 중인 영화가 있는 사람만 싣는다(src/lib/seo/indexPolicy.ts). 예전엔 movies 전체의
     // 감독 1,266명을 실었고 대부분이 상영 없는 빈 페이지였다(30일 검색 유입 96건).
@@ -49,7 +50,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Search Console에 404가 쌓인다(죽은 극장 sitemap 이슈와 같은 재발 패턴).
     // 활성 영화제가 0개인 건 정상 상태라 빈 결과를 재시도 대상으로 삼지 않는다.
     fetchWithRetry<{ id: string; slug: string; updated_at: string }>('festivals', () => supabase.from('festivals').select('id, slug, updated_at').eq('is_active', true), false),
+    // 영화제 행사 장소는 극장 상세가 noindex라 사이트맵에서도 뺀다(indexPolicy.ts festivalOnlyVenueIds)
+    getFestivalOnlyVenueIds(supabase),
   ])
+  const festivalOnlyVenues = new Set(venueIds)
+  const theaters = allTheaters.filter((t) => !festivalOnlyVenues.has(t.id))
 
   const theaterUrls: MetadataRoute.Sitemap = theaters.map((t) => (
     { url: `${BASE_URL}/films/theater/${t.id}`, lastModified: new Date(t.updated_at), changeFrequency: 'weekly' as const, priority: 0.8 }

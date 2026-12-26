@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { toKstIsoDate } from '@/lib/date'
 import { getRegionFromCity } from '@/lib/regions'
+import { getFestivalOnlyVenueIds } from './getFestivalOnlyVenues'
 
 /**
  * 검색엔진 인덱싱용 "현재 상영 중" 데이터 (SSR 전용).
@@ -89,7 +90,11 @@ const getNationalIndex = unstable_cache(
       return data ?? []
     })
 
-    const theaters: ScreeningTheater[] = theaterRows.map((t) => ({
+    /* 영화제 행사 장소(CGV 센텀시티·백화점·학교 운동장 등)는 지역 페이지 "독립·예술영화관 N곳"에서 뺀다 —
+       극장 상세가 noindex이고 사이트맵에도 없다(indexPolicy.ts festivalOnlyVenueIds) */
+    const venueIds = new Set(await withRetry('festival-venues', () => getFestivalOnlyVenueIds(supabase)))
+
+    const theaters: ScreeningTheater[] = theaterRows.filter((t) => !venueIds.has(String(t.id))).map((t) => ({
       id: String(t.id),
       name: String(t.name),
       city: String(t.city ?? ''),
