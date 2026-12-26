@@ -1,6 +1,7 @@
 import type { Theater } from '@/types/api'
 import { toTheaterSchema } from '@/lib/seo/toTheaterSchema'
 import { getTheaterScreenings } from '@/lib/seo/getTheaterScreenings'
+import { getTheaterFallback } from '@/lib/seo/getTheaterFallback'
 import { getTheaterInitialShowtimes } from '@/lib/catalog/getTheaterShowtimesCached'
 import { toFaqSchema } from '@/lib/seo/toFaqSchema'
 import { toBreadcrumbSchema } from '@/lib/seo/toBreadcrumbSchema'
@@ -28,6 +29,8 @@ export async function TheaterBody({
     getTheaterScreenings(id),
     getTheaterInitialShowtimes(id),
   ])
+  /* 2주 안에 예정된 상영이 없을 때만 대체 본문을 조회한다 — 상영 있는 극장은 추가 조회 없음 */
+  const fallback = seoData.movieCount === 0 ? await getTheaterFallback(id) : undefined
 
   /* city가 빈 극장이 9곳 있어 '기타'로 빠졌고, breadcrumb이 REGIONS에 없는
      /films/area/기타(404)를 가리켰다 — 주소 폴백이 있는 리졸버를 쓴다. */
@@ -87,6 +90,7 @@ export async function TheaterBody({
         theater={theater}
         data={seoData}
         neighborhood={neighborhood ? { name: neighborhood.name, href: neighborhoodPath(neighborhood) } : undefined}
+        fallback={fallback}
       />
     </>
   )
