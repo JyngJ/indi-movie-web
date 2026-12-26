@@ -50,3 +50,14 @@ export function selectViewScreenings(screenings: FestivalScreening[], view: Fest
       || (a.screenLabel ?? '').localeCompare(b.screenLabel ?? ''),
     )
 }
+
+/**
+ * 사이트맵에 싣는 하위 페이지 — 오늘(KST) 이후 날짜만, GV는 앞으로 GV 회차가 남아 있을 때만.
+ * 끝난 날짜 페이지(2026-12 기준 부국제 10월·서울독립영화제 11~12월 20쪽)는 열어 두되 사이트맵에서 뺀다 —
+ * 회차 한두 개짜리 지난 시간표가 검색엔진의 크롤 몫을 먹고, 상영이 있는 페이지보다 먼저 읽히지 않게.
+ * 영화제 본 페이지(/festival/[slug])는 그대로 싣는다.
+ */
+export function listSitemapFestivalViews(screenings: ScreeningKey[], today: string): FestivalView[] {
+  const upcoming = screenings.filter((s) => s.screeningDate >= today)
+  return listFestivalViews(upcoming)
+}

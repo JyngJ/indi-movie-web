@@ -3,7 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getIndexableMovies } from '@/lib/seo/getIndexableMovies'
 import { getRegionFromCity, REGIONS } from '@/lib/regions'
 import { neighborhoodPath, neighborhoodsWithTheaters } from '@/lib/seo/neighborhoods'
-import { festivalViewPath, listFestivalViews } from '@/lib/festival/festivalView'
+import { festivalViewPath, listSitemapFestivalViews } from '@/lib/festival/festivalView'
+import { toKstIsoDate } from '@/lib/date'
 import { getFestivalOnlyVenueIds } from '@/lib/seo/getFestivalOnlyVenues'
 
 // 24h였던 걸 1h로 단축 — /theater/[id]와 동일한 주기. 빌드 시점에 조회가 일시적으로
@@ -74,8 +75,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ))
 
   // 영화제 하위 페이지(날짜별 시간표 · GV 일정) — 회차가 있는 날짜만(없는 날짜는 notFound라 404가 쌓인다).
+  // 지난 날짜는 페이지는 열어 두고 사이트맵에서만 뺀다(listSitemapFestivalViews).
   // 회차 조회가 실패해도 sitemap 전체를 버리지 않고 하위 페이지만 뺀다 — 회차 테이블은 영화제 본 행보다 나중에 생겼다
   const festivalViewUrls: MetadataRoute.Sitemap = []
+  const today = toKstIsoDate(new Date())
   if (festivals.length > 0) {
     const { data: screeningKeys } = await supabase
       .from('festival_screenings')
@@ -85,7 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const keys = (screeningKeys ?? [])
         .filter((r) => r.festival_id === f.id)
         .map((r) => ({ screeningDate: r.screening_date as string, hasGv: Boolean(r.has_gv) }))
-      for (const view of listFestivalViews(keys)) {
+      for (const view of listSitemapFestivalViews(keys, today)) {
         festivalViewUrls.push({ url: `${BASE_URL}${festivalViewPath(f.slug, view)}`, lastModified: new Date(f.updated_at), changeFrequency: 'daily', priority: 0.6 })
       }
     }

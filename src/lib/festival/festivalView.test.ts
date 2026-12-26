@@ -3,6 +3,7 @@ import type { FestivalScreening } from '@/types/festival'
 import {
   festivalViewPath,
   listFestivalViews,
+  listSitemapFestivalViews,
   parseFestivalView,
   selectViewScreenings,
 } from './festivalView'
@@ -53,5 +54,28 @@ describe('selectViewScreenings', () => {
   })
   it('GV 페이지는 GV 회차를 날짜 → 시각순으로', () => {
     expect(selectViewScreenings(rows, { kind: 'gv' }).map((s) => s.id)).toEqual(['c', 'a'])
+  })
+})
+
+describe('listSitemapFestivalViews', () => {
+  const keys = [
+    { screeningDate: '2026-12-25', hasGv: true },
+    { screeningDate: '2026-12-26', hasGv: false },
+    { screeningDate: '2026-12-27', hasGv: false },
+  ]
+
+  it('오늘 이후 날짜만 싣고, 남은 GV 회차가 없으면 GV도 뺀다', () => {
+    expect(listSitemapFestivalViews(keys, '2026-12-26')).toEqual([
+      { kind: 'day', date: '2026-12-26' },
+      { kind: 'day', date: '2026-12-27' },
+    ])
+  })
+
+  it('끝난 영화제는 하위 페이지를 싣지 않는다', () => {
+    expect(listSitemapFestivalViews(keys, '2026-12-28')).toEqual([])
+  })
+
+  it('GV 회차가 남아 있으면 GV를 싣는다', () => {
+    expect(listSitemapFestivalViews(keys, '2026-12-25')).toContainEqual({ kind: 'gv' })
   })
 })
