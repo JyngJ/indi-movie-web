@@ -89,6 +89,17 @@ const nextConfig: NextConfig = {
       // /about → /faq : 소개 페이지를 따로 두지 않고 FAQ가 그 역할을 겸한다.
       // 외부에서 관성적으로 /about을 치고 들어오는 트래픽을 받아준다.
       { source: '/about', destination: '/faq', permanent: true },
+      // 프로젝트 기본 주소(indi-movie-web.vercel.app)가 운영 사이트와 같은 화면을 200으로 내고 있었다
+      // (2026-12 기술 SEO 점검). canonical은 www를 가리키지만, 검색엔진이 두 호스트를 따로 긁고
+      // 사람이 vercel.app 주소를 공유하면 그 주소가 퍼진다. 정확히 이 호스트만 www로 영구 이동한다 —
+      // 프리뷰 배포 주소(indi-movie-web-git-…·…-jaeyongs-projects.vercel.app)는 호스트가 달라 그대로다.
+      // /api·/auth·/_next는 남긴다: 크론·크롤러·로그인 콜백이 이 주소로 오면 리다이렉트가 POST·쿠키를 깬다.
+      {
+        source: '/:path((?!api/|auth/|_next/).*)',
+        has: [{ type: 'host' as const, value: 'indi-movie-web.vercel.app' }],
+        destination: 'https://www.xn--hq1bv8o5phw2d7wt.com/:path',
+        permanent: true,
+      },
       // 지도 딥링크 구제 — '/'가 상영작이 되기 전에 공유된 링크는 '/?theater=…&movie=…' 꼴이다.
       // 지도 파라미터를 읽는 MapView는 '/map'에서만 마운트되므로 루트로 오면 통째로 무시된다.
       // 쿼리스트링은 Next가 목적지로 그대로 넘겨준다. 영구가 아닌 이유는 루트의 의미가
