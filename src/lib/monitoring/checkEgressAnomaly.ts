@@ -10,29 +10,26 @@ interface PathCount {
   cnt: number
 }
 
-/** SQL 리터럴로 안전하게 파싱되는 형식('YYYY-MM-DD HH:MM:SS+00')으로 변환 */
-function toSqlTimestamp(date: Date): string {
-  return `${date.toISOString().slice(0, 19).replace('T', ' ')}+00`
-}
+/** Management API logs 엔드포인트가 받는 최대 구간(24시간). 분 단위 반올림으로 넘치지 않게 1분 여유를 둔다. */
+const MAX_WINDOW_MS = 24 * 60 * 60 * 1000 - 60 * 1000
 
 /** 최근 `windowHours` 시간 동안 REST 경로별 요청 수를 집계한다. */
 async function fetchPathCounts(accessToken: string, windowHours: number): Promise<PathCount[]> {
   const end = new Date()
-  const start = new Date(end.getTime() - windowHours * 60 * 60 * 1000)
-  const startSql = toSqlTimestamp(start)
-  const endSql = toSqlTimestamp(end)
+  const start = new Date(end.getTime() - Math.min(windowHours * 60 * 60 * 1000, MAX_WINDOW_MS))
 
-  const sql = `select r.path as path, r.method as method, count(*) as cnt
-from edge_logs
-cross join unnest(metadata) as m
-cross join unnest(m.request) as r
-where timestamp >= timestamp '${startSql}' and timestamp < timestamp '${endSql}'
-and r.path like '/rest/v1/%'
+  // logs.all(BigQuery 문법, 소스별 테이블)은 2026-09-23에 없어졌다(410).
+  // 새 logs 엔드포인트는 ClickHouse 문법이고, 모든 소스가 logs 테이블 하나에 있다.
+  // 기간은 iso_timestamp_start/end로만 거른다.
+  const sql = `select log_attributes['request.path'] as path, log_attributes['request.method'] as method, count() as cnt
+from logs
+where source = 'edge_logs'
+and path like '/rest/v1/%'
 group by path, method
 order by cnt desc
 limit 20`
 
-  const url = `${MANAGEMENT_API_BASE}/projects/${SUPABASE_PROJECT_REF}/analytics/endpoints/logs.all`
+  const url = `${MANAGEMENT_API_BASE}/projects/${SUPABASE_PROJECT_REF}/analytics/endpoints/logs`
     + `?sql=${encodeURIComponent(sql)}`
     + `&iso_timestamp_start=${encodeURIComponent(start.toISOString())}`
     + `&iso_timestamp_end=${encodeURIComponent(end.toISOString())}`
@@ -40,9 +37,15 @@ limit 20`
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } })
   if (!res.ok) throw new Error(`Supabase Management API 요청 실패: ${res.status} ${await res.text().catch(() => '')}`)
 
-  const body = await res.json() as { result: PathCount[] | null; error: string | null }
-  if (body.error) throw new Error(`Supabase 로그 쿼리 실패: ${body.error}`)
-  return body.result ?? []
+  const body = await res.json() as {
+    result: Array<{ path: string; method: string; cnt: number | string }> | null
+    error: string | { message?: string } | null
+  }
+  if (body.error) {
+    const message = typeof body.error === 'string' ? body.error : (body.error.message ?? JSON.stringify(body.error))
+    throw new Error(`Supabase 로그 쿼리 실패: ${message}`)
+  }
+  return (body.result ?? []).map((row) => ({ path: row.path, method: row.method, cnt: Number(row.cnt) }))
 }
 
 export interface EgressAnomalyResult {
