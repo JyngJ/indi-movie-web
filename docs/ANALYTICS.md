@@ -4,7 +4,7 @@ This project uses three analytics layers:
 
 - PostHog: product analytics, funnels, retention, session replay, and event dashboards.
 - Google Analytics 4: marketing acquisition, UTM/referrer reporting, and campaign conversion checks.
-- Vercel Web Analytics: deployment traffic and lightweight operational analytics.
+- Vercel Web Analytics: removed in 2026-12 to save CDN requests before moving to Hobby. PostHog covers visit analytics.
 
 ## Environment
 
