@@ -12,23 +12,10 @@ import { formatLocalDate, toKstIsoDate } from '@/lib/date'
 import { getRegionFromCity } from '@/lib/regions'
 import type { MovieTheaterEntry } from '@/lib/catalog/getMovieTheaterShowtimes'
 import type { TheaterMovieEntryRow } from '@/lib/catalog/theaterShowtimes'
+import { expandShowtimesWindow, type ShowtimesWindowRow } from '@/lib/showtimes/windowPayload'
 
 function supabase() {
   return createSupabaseBrowserClient()
-}
-
-/** /api/public/showtimes-window 응답 행 — 서버에서 이미 movies/theaters 조인·정규화 완료 */
-interface ShowtimesWindowRow {
-  id: string
-  theaterId: string
-  movieId: string
-  showDate: string
-  showTime: string
-  seatAvailable?: number
-  seatTotal?: number
-  bookingUrl?: string
-  theater: { id: string; name: string; city: string; lat?: number; lng?: number } | null
-  movie: Movie | null
 }
 
 /** 기간 내 상영 시간표(영화·극장 조인 포함) — CDN 캐시 타는 공용 서버 라우트 경유 */
@@ -42,9 +29,10 @@ async function fetchShowtimesWindow(params: {
   if (params.theaterId) qs.set('theaterId', params.theaterId)
   if (params.minSeatTotal != null) qs.set('minSeatTotal', String(params.minSeatTotal))
 
-  const res = await fetch(`/api/public/showtimes-window?${qs.toString()}`)
+  // 압축 형식(영화·극장을 한 번씩만 싣는다)으로 받아 예전 행 모양으로 펼친다 — lib/showtimes/windowPayload.ts
+  const res = await fetch(`/api/public/showtimes-window/compact?${qs.toString()}`)
   if (!res.ok) throw new Error(`showtimes-window fetch 실패: ${res.status}`)
-  return res.json()
+  return expandShowtimesWindow(await res.json())
 }
 
 

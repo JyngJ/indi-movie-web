@@ -18,6 +18,7 @@ import type {
   TodayShowFilm,
 } from '@/lib/curation/types'
 import type { Movie } from '@/types/api'
+import { expandShowtimesWindow, type ShowtimesWindowRow } from '@/lib/showtimes/windowPayload'
 
 interface CurationData {
   returningFilms: ReturningFilm[]
@@ -87,14 +88,15 @@ export function useCurationData(open: boolean, regionId: string | null, refreshK
   }, [open])
 
   // 오늘 전체 회차 — open 첫 진입 시 1회 (시간 필터는 클라이언트에서 refreshKey마다 재계산)
-  // /api/public/showtimes-window 서버 라우트 경유 — CDN 캐시로 Supabase egress 절감
+  // /api/public/showtimes-window 서버 라우트 경유 — CDN 캐시로 Supabase egress 절감.
+  // 압축 형식(./compact)으로 받아 펼친다 — lib/showtimes/windowPayload.ts
   useEffect(() => {
     if (!open) return
     let cancelled = false
     const today = formatLocalDate(new Date())
-    fetch(`/api/public/showtimes-window?from=${today}&to=${today}`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((rows: Array<{ movieId: string; showTime: string; theaterId: string; theater: RawTodayShowtime['theater']; movie: Movie | null }>) => {
+    fetch(`/api/public/showtimes-window/compact?from=${today}&to=${today}`)
+      .then(async (res) => (res.ok ? expandShowtimesWindow(await res.json()) : []))
+      .then((rows: ShowtimesWindowRow[]) => {
         if (cancelled) return
         setShowtimesLoaded(true)
         setTodayShowtimes(rows.map((r) => ({
