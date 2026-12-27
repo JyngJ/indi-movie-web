@@ -34,9 +34,9 @@ export async function getFestivalOnlyVenueIds(supabase: SupabaseClient): Promise
   return [...festivalOnlyVenueIds(festivalTheaterIds, withScreenings)].sort()
 }
 
-/* 극장 상세(6시간 ISR)와 같은 주기 — 짧게 잡으면 페이지 전체 재생성 주기가 따라 짧아진다(getTheaterDetail 주석) */
+/* 극장 상세(24시간 ISR)와 같은 주기 — 짧게 잡으면 페이지 전체 재생성 주기가 따라 짧아진다(getTheaterDetail 주석) */
 export const getFestivalOnlyVenueIdsCached = unstable_cache(
   () => getFestivalOnlyVenueIds(createSupabaseServerClient()),
   ['seo', 'festival-only-venues'],
-  { revalidate: 21600, tags: ['screening-index'] },
+  { revalidate: 86400, tags: ['screening-index'] },
 )

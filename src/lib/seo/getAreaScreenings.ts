@@ -46,8 +46,8 @@ export interface AreaScreenings {
   movieCount: number
 }
 
-/** 6시간 — 크롤러가 읽을 텍스트라 지연 무해. getTheaterScreenings와 같은 주기. */
-const TTL = 21600
+/** 24시간 — 크롤러가 읽을 텍스트라 지연 무해. getTheaterScreenings와 같은 주기. */
+const TTL = 86400
 
 /** 지역 하나의 하루치 상한. 서울이 가장 크고 그래도 여유가 크다. */
 const MAX_ROWS = 800

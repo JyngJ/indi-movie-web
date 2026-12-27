@@ -32,8 +32,9 @@ import { laterScreeningTheaterText } from '@/lib/catalog/laterScreening'
    Hobby 한도(월 20만)를 넘길 참이었다. 원인은 이 값보다 상영 캐시 TTL(600초)이었다 — Next는 페이지
    주기를 그 안에서 쓴 캐시의 최솟값으로 낮춰, 실제로는 10분마다 다시 그렸다. 페이지와 쓰는 캐시를
    모두 6시간으로 맞춘다. 상영이 바뀌면 크롤 후 태그 무효화가 즉시 반영하므로 신선도는 그대로다.
-   24시간이 아닌 이유: 상영 캐시 키에 날짜가 들어 있어, 자정 뒤 다음 크롤 전까지 어제 구간 HTML이 남는 시간을 6시간 안으로 묶는다. */
-export const revalidate = 21600
+   2026-12 6시간 → 24시간. Hobby 한도(CPU·ISR 쓰기)에 맞추려고 늘렸다. 자정 뒤 어제 구간 HTML이 남지 않는 건
+   크롤 지문에 오늘 날짜가 들어 있어, 날이 바뀐 뒤 첫 크롤(01시)은 언제나 캐시를 비우기 때문이다(lib/crawl/showtimeFingerprint). */
+export const revalidate = 86400
 
 /* 동적 경로는 generateStaticParams가 없으면 revalidate를 걸어도 요청마다 렌더된다(Next 16).
    2026-10 운영 응답이 `private, no-store` + MISS였다 — ISR이 한 번도 안 걸려 있었다.
@@ -134,7 +135,7 @@ export default async function MovieDetailPage({
 
   /* Suspense로 감싸면 시간표를 기다리는 동안 본문 전체가 숨은 스트리밍 영역(<div hidden>)에 담겨
      JS를 돌리지 않는 크롤러(네이버 Yeti 등)는 "불러오는 중…"만 봤다(2026-12 SEO 점검).
-     ISR이라 첫 방문에 한 번 그려 6시간 캐시하므로, 기다렸다가 본문을 한 번에 보내도 체감 차이가 작다.
+     ISR이라 첫 방문에 한 번 그려 24시간 캐시하므로, 기다렸다가 본문을 한 번에 보내도 체감 차이가 작다.
      ?theater= 유입 경로 기록과 뒤로가기 목적지는 클라이언트가 주소에서 직접 읽는다 —
      서버가 쿼리를 읽는 순간 이 페이지가 다시 동적으로 굳는다 */
   return <MovieBody id={id} movie={movie} />

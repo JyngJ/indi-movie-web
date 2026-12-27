@@ -7,7 +7,7 @@ import type { SimilarCandidate } from './similarNowShowing'
 
 /**
  * 지금 상영 중인 영화의 비교용 정보(장르 포함). 상영 없는 영화 상세가 "비슷한 영화"를 고를 때 쓴다.
- * 상영 목록은 getScreeningIndex(6시간 캐시)를 그대로 쓰고, 장르만 한 번 더 읽어 같은 주기로 캐시한다.
+ * 상영 목록은 getScreeningIndex(24시간 캐시)를 그대로 쓰고, 장르만 한 번 더 읽어 같은 주기로 캐시한다.
  * 날짜를 캐시 키에 넣어 자정을 넘기면 새로 읽는다.
  */
 const getPool = unstable_cache(
@@ -30,7 +30,7 @@ const getPool = unstable_cache(
     }))
   },
   ['catalog', 'similarity-pool'],
-  { revalidate: 21600, tags: ['screening-index'] },
+  { revalidate: 86400, tags: ['screening-index'] },
 )
 
 export async function getSimilarityPool(): Promise<SimilarCandidate[]> {

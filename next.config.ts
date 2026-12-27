@@ -127,9 +127,10 @@ const nextConfig: NextConfig = {
   async headers() {
     // 상영이 바뀌면 크롤 후 태그 무효화(/api/revalidate)가 반영하므로 시간 주기는 길게 둔다.
     // stale-while-revalidate로 만료 직후 요청도 함수를 기다리지 않고 캐시를 받는다.
-    // 페이지의 revalidate(21600, 2026-10-18 ISR Writes 한도 대응)와 같은 값을 쓴다 —
+    // 페이지의 revalidate와 같은 값을 쓴다(2026-10-18 21600, 2026-12 86400 — 상영표가 바뀐 크롤에만
+    // 태그를 비우므로 주기는 하루로 늘렸다. scripts/crawl-showtimes.ts, lib/crawl/showtimeFingerprint.ts) —
     // 5분이던 시절엔 트래픽이 적어 거의 매 방문이 만료된 캐시를 만나 함수를 돌렸다.
-    const detail = 'public, s-maxage=21600, stale-while-revalidate=86400'
+    const detail = 'public, s-maxage=86400, stale-while-revalidate=86400'
     // 지역 페이지는 극장 목록이 본문이라 훨씬 느리게 변한다.
     const area = 'public, s-maxage=1800, stale-while-revalidate=86400'
     // 한글 경로(지역·감독)는 generateStaticParams를 못 써서(캐시 태그 헤더의 raw 한글로 500)

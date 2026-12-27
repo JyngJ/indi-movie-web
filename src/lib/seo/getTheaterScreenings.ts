@@ -39,8 +39,8 @@ export interface TheaterScreenings {
 /** 극장 시트 날짜바와 같은 2주 */
 const WINDOW_DAYS = 14
 
-/** 6시간 — 크롤러가 읽을 텍스트라 지연 무해. 극장 157개 × 재생성마다 조회를 줄인다. */
-const TTL = 21600
+/** 24시간 — 크롤러가 읽을 텍스트라 지연 무해. 극장 157개 × 재생성마다 조회를 줄인다. */
+const TTL = 86400
 
 const getTheaterScreeningsFor = unstable_cache(
   async (theaterId: string, today: string): Promise<TheaterScreenings> => {

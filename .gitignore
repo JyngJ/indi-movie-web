@@ -56,3 +56,6 @@ KIMM_bold.ttf
 
 # humanize-korean 윤문 산출물
 _workspace/
+
+# 크롤러 기기의 상영표 지문(scripts/crawl-showtimes.ts)
+.crawl-state/

@@ -47,8 +47,8 @@ export interface ScreeningIndex {
   theaters: ScreeningTheater[]
 }
 
-/** 크롤러가 읽을 텍스트라 몇 시간 지연은 무해하다 — 페이지들의 revalidate와 같은 6시간 */
-const TTL = 21600
+/** 크롤러가 읽을 텍스트라 몇 시간 지연은 무해하다 — 페이지들의 revalidate와 같은 24시간 */
+const TTL = 86400
 
 /**
  * 일시적 네트워크 실패(`TypeError: fetch failed`)를 한 번 흡수한다.

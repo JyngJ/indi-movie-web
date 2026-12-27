@@ -9,10 +9,10 @@ import { pastScreeningStatsByMovie, summarizePastScreenings, type PastScreeningD
  * 지난 상영 기록(screening_days) 조회. screening_days는 크롤이 지난 날짜를 영구 보관하는 표다
  * (2026-10-16, docs/SUPABASE_SCREENING_HISTORY.sql — showtimes는 30일만 남는다).
  *
- * 하루가 지나야 기록이 늘어나므로 6시간 캐시 + 날짜 키. 'screening-index' 태그는 크롤 뒤
+ * 하루가 지나야 기록이 늘어나므로 24시간 캐시 + 날짜 키. 'screening-index' 태그는 크롤 뒤
  * /api/revalidate가 무효화한다.
  */
-const TTL = 21600
+const TTL = 86400
 const PAGE = 1000
 /** 한 영화의 기록 상한 — 극장 × 날짜. 1년 내내 20곳에서 상영해도 7,300행이라 넉넉하다. */
 const MAX_ROWS_PER_MOVIE = 10000
