@@ -14,13 +14,13 @@ import type { ScheduleRow } from '@/lib/seo/theaterScheduleSnippet'
 const THEATER_SELECT =
   'id,name,lat,lng,address,city,phone,website,instagram_url,screen_count,seat_count,parking,restaurant,accessibility,rating,created_at,updated_at'
 
-const THEATER_TTL = 21600
+const THEATER_TTL = 86400
 /**
  * 메타 description 문구용이라 몇 시간 지연은 무해하다(크롤 후 태그 무효화가 따로 있다).
- * 페이지 주기(6시간)보다 짧게 잡으면 안 되는 이유: Next는 페이지의 ISR 주기를 그 안에서
+ * 페이지 주기(24시간)보다 짧게 잡으면 안 되는 이유: Next는 페이지의 ISR 주기를 그 안에서
  * 쓰인 캐시들의 최솟값으로 낮춘다 — 짧은 값 하나가 극장 상세 전체를 자주 재생성시킨다(ISR Writes).
  */
-const TODAY_SCHEDULE_TTL = 21600
+const TODAY_SCHEDULE_TTL = 86400
 
 export const getTheaterDetail = unstable_cache(
   async (id: string): Promise<Theater | null> => {

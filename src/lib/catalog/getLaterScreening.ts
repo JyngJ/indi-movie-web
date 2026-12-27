@@ -9,10 +9,10 @@ import { pickLaterScreening, type LaterScreening, type LaterScreeningRow } from 
  * 영화 상세 상영 구간(오늘~13일 뒤, getMovieTheaterShowtimes 기본값) 밖의 첫 상영 조회.
  * 구간 안에 상영이 없는 영화에서만 부른다 — 대부분의 영화는 이 조회를 타지 않는다.
  *
- * 6시간 캐시 + 날짜 키(자정이 지나면 구간 끝이 밀린다). 'movie-showtimes' 태그는 크롤 뒤
+ * 24시간 캐시 + 날짜 키(자정이 지나면 구간 끝이 밀린다). 'movie-showtimes' 태그는 크롤 뒤
  * /api/revalidate가 무효화한다(getMovieShowtimesCached와 같은 주기).
  */
-const TTL = 21600
+const TTL = 86400
 /** 첫 상영일의 극장만 쓰니 넉넉한 상한이면 된다 */
 const MAX_ROWS = 100
 

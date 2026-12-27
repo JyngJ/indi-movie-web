@@ -13,7 +13,7 @@ import {
  * 상영이 없는 극장 상세의 대체 본문 데이터 (SSR 전용) — 규칙은 catalog/theaterFallback.ts.
  * 상영이 있는 극장에서는 부르지 않는다(TheaterBody).
  *
- * 6시간 캐시 + 날짜 키 — 극장 상세 ISR 주기(6시간)보다 짧게 잡으면 페이지 재생성이 따라 잦아진다
+ * 24시간 캐시 + 날짜 키 — 극장 상세 ISR 주기(24시간)보다 짧게 잡으면 페이지 재생성이 따라 잦아진다
  * (getTheaterDetail 주석). 'screening-index' 태그는 크롤 뒤 /api/revalidate가 무효화한다.
  * 조회가 실패하면 빈 목록 — 대체 본문이 없을 뿐 페이지는 그대로 그린다.
  */
@@ -86,7 +86,7 @@ const compute = unstable_cache(
     }
   },
   ['seo', 'theater-fallback'],
-  { revalidate: 21600, tags: ['screening-index'] },
+  { revalidate: 86400, tags: ['screening-index'] },
 )
 
 export function getTheaterFallback(theaterId: string): Promise<TheaterFallback> {

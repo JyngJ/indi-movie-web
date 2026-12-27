@@ -9,6 +9,25 @@ import { notifyDiscord, notifyDiscordError, notifyDiscordMatch, notifyDiscordSta
 import { findStaleSources } from '../src/lib/crawl/sourceHealth'
 import { loadSourceHealthInputs } from '../src/lib/crawl/sourceHealthStore'
 import { buildChangedUrls, siteOrigin, submitToIndexNow } from '../src/lib/seo/indexNow'
+import { loadShowtimeFingerprint, showtimesChanged } from '../src/lib/crawl/showtimeFingerprint'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+
+/* 지난번 캐시를 비웠을 때의 상영표 지문 — 크롤러 기기(RPi)에만 둔다. .gitignore에 있다. */
+const FINGERPRINT_FILE = join(process.cwd(), '.crawl-state', 'showtime-fingerprint.txt')
+
+async function readLastFingerprint(): Promise<string | null> {
+  try {
+    return (await readFile(FINGERPRINT_FILE, 'utf8')).trim() || null
+  } catch {
+    return null
+  }
+}
+
+async function saveFingerprint(fingerprint: string) {
+  await mkdir(dirname(FINGERPRINT_FILE), { recursive: true })
+  await writeFile(FINGERPRINT_FILE, fingerprint)
+}
 
 function formatRun(current: number, total: number, run: CrawlRun) {
   const progress = `[${String(current).padStart(String(total).length, ' ')}/${total}]`
@@ -60,21 +79,29 @@ async function main() {
     await notifyDiscordError('📽 자동매칭', msg)
   }
 
-  // 4단계: 사이트 캐시 갱신 — 상세 페이지는 1시간 ISR이라, 알리지 않으면 방금 수집한
-  // 시간표가 최대 1시간 늦게 보인다. 검색엔진을 부르기(IndexNow) 전에 먼저 무효화해야
-  // 크롤러가 새 시간표를 가져간다. 실패해도 1시간 뒤엔 저절로 갱신되므로 파이프라인은 계속한다.
+  // 4단계: 사이트 캐시 갱신 — 상세 페이지는 24시간 ISR이라, 알리지 않으면 방금 수집한
+  // 시간표가 최대 24시간 늦게 보인다. 다만 상영표가 지난번에 비운 뒤로 그대로면 비우지 않는다 —
+  // 비우면 바뀐 게 없어도 방문마다 페이지를 다시 그려 Vercel CPU를 쓴다(2026-12, Hobby 전환 준비).
+  // 검색엔진을 부르기(IndexNow) 전에 먼저 무효화해야 크롤러가 새 시간표를 가져간다.
+  // 실패해도 24시간 뒤엔 저절로 갱신되므로 파이프라인은 계속한다.
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) {
     console.warn('\n캐시 갱신 스킵 — CRON_SECRET 없음(.env.local에 Vercel과 같은 값을 넣을 것)')
   } else {
-    try {
-      const res = await fetch(`${siteOrigin()}/api/revalidate`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cronSecret}` },
-      })
-      console.log(res.ok ? '\n사이트 캐시 갱신 요청 완료' : `\n사이트 캐시 갱신 거부됨 (HTTP ${res.status})`)
-    } catch (e) {
-      console.warn(`사이트 캐시 갱신 실패(스킵): ${e instanceof Error ? e.message : String(e)}`)
+    const [lastFingerprint, fingerprint] = await Promise.all([readLastFingerprint(), loadShowtimeFingerprint()])
+    if (!showtimesChanged(lastFingerprint, fingerprint)) {
+      console.log('\n사이트 캐시 갱신 스킵 — 상영표가 지난번 갱신 뒤로 그대로')
+    } else {
+      try {
+        const res = await fetch(`${siteOrigin()}/api/revalidate`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${cronSecret}` },
+        })
+        console.log(res.ok ? '\n사이트 캐시 갱신 요청 완료' : `\n사이트 캐시 갱신 거부됨 (HTTP ${res.status})`)
+        if (res.ok && fingerprint) await saveFingerprint(fingerprint)
+      } catch (e) {
+        console.warn(`사이트 캐시 갱신 실패(스킵): ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
   }
 

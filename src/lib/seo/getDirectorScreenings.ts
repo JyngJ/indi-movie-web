@@ -44,10 +44,10 @@ export interface DirectorScreenings {
 const WINDOW_DAYS = 14
 
 /**
- * 6시간. 감독 페이지는 1,000개가 넘어 재생성마다 Supabase를 치면 egress가 튄다.
+ * 24시간. 감독 페이지는 1,000개가 넘어 재생성마다 Supabase를 치면 egress가 튄다.
  * 크롤러가 읽을 텍스트라 몇 시간 지연은 무해하다. (area 페이지와 같은 판단)
  */
-const TTL = 21600
+const TTL = 86400
 
 const getDirectorScreeningsFor = unstable_cache(
   async (directorName: string, today: string): Promise<DirectorScreenings> => {
