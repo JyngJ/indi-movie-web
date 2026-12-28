@@ -4,20 +4,27 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 import {
-  OWNER_TAB_JS,
   TAB_ROUTES,
+  TAB_TO_SWITCH_JS,
   decideNavigation,
   isSiteUrl,
+  stayPathsFor,
   tabForPath,
+  tabToSwitch,
   type TabName,
+  type WebViewHost,
 } from './navigation-policy.ts';
 
 const SITE = 'https://www.xn--hq1bv8o5phw2d7wt.com';
 
-const injectedOwnerTab = vm.runInNewContext(`(${OWNER_TAB_JS})`) as (
+const injectedTabToSwitch = vm.runInNewContext(`(${TAB_TO_SWITCH_JS})`) as (
   routes: typeof TAB_ROUTES,
+  stayPaths: string[],
+  host: WebViewHost,
   path: string,
 ) => TabName | null;
+
+const HOSTS: WebViewHost[] = ['map', 'index', 'feed', 'my', 'web'];
 
 const TAB_CASES: [path: string, tab: TabName | null][] = [
   ['/map', 'map'],
@@ -29,10 +36,40 @@ const TAB_CASES: [path: string, tab: TabName | null][] = [
   ['/map/extra', null],
 ];
 
-test('탭 경로 판정 — 상영작은 루트만, 소식·MY는 하위 경로까지 (앱·주입 스크립트 같은 답)', () => {
-  for (const [path, tab] of TAB_CASES) {
-    assert.equal(tabForPath(path), tab, `tabForPath ${path}`);
-    assert.equal(injectedOwnerTab(TAB_ROUTES, path), tab, `ownerTab ${path}`);
+test('탭 경로 판정 — 상영작은 루트만, 소식·MY는 하위 경로까지', () => {
+  for (const [path, tab] of TAB_CASES) assert.equal(tabForPath(path), tab, path);
+});
+
+test('떠날 탭 판정 — 앱과 주입 스크립트가 같은 답을 낸다', () => {
+  const paths = [...TAB_CASES.map(([path]) => path), '/my', '/my/profile', '/my/notifications/email', '/terms', '/more'];
+  for (const host of HOSTS) {
+    for (const path of paths) {
+      assert.equal(
+        injectedTabToSwitch(TAB_ROUTES, stayPathsFor(host), host, path),
+        tabToSwitch(host, path),
+        `${host} ${path}`,
+      );
+    }
+  }
+});
+
+test('공용 웹뷰 — 여는 화면과 상세는 그 자리에서, 관심 목록도 MY 탭으로 보내지 않는다', () => {
+  for (const path of ['/my/favorites', '/more?page=report', '/terms', '/privacy', '/faq', '/movie/123']) {
+    assert.deepEqual(decideNavigation(`${SITE}${path}`, SITE, 'web'), { kind: 'stay' }, path);
+  }
+});
+
+test('공용 웹뷰 — 탭이 맡는 주소는 그 탭으로 보낸다', () => {
+  const cases: [path: string, tab: TabName][] = [
+    ['/', 'index'],
+    ['/map?theater=7', 'map'],
+    ['/feed', 'feed'],
+    ['/my', 'my'],
+    ['/my/profile', 'my'],
+    ['/my/notifications', 'my'],
+  ];
+  for (const [path, tab] of cases) {
+    assert.deepEqual(decideNavigation(`${SITE}${path}`, SITE, 'web'), { kind: 'switchTab', tab, url: `${SITE}${path}` }, path);
   }
 });
 

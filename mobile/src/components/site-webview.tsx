@@ -1,37 +1,17 @@
-import { router, useIsFocused } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
 import * as WebBrowser from 'expo-web-browser';
 import type { LocationSubscription } from 'expo-location';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import WebView, { type WebViewMessageEvent } from 'react-native-webview';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { StyleSheet } from 'react-native';
+import WebView, { type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { OfflineView } from '@/components/offline-view';
 import { APP_USER_AGENT, SITE_URL } from '@/constants/site';
 import { colors } from '@/constants/theme';
-import { decideNavigation, isSiteUrl, pathForTab, type TabName } from '@/lib/navigation-policy';
-import { requestTabUrl, subscribeTabUrl, takePendingTabUrl } from '@/lib/tab-navigation';
+import { decideNavigation, isSiteUrl, type TabName, type WebViewHost } from '@/lib/navigation-policy';
 import { GeoError, getPermissionState, getPosition, watchPosition } from '@/lib/web-bridge/geolocation';
 import { buildInjectedScript } from '@/lib/web-bridge/injected-script';
 import { parseBridgeMessage, rejectScript, resolveScript } from '@/lib/web-bridge/messages';
-
-// 시작 화면은 처음 보이는 상영작 탭이 로드를 마치면 내린다 (_layout의 preventAutoHideAsync와 짝).
-let splashHidden = false;
-
-function hideSplashOnce() {
-  if (splashHidden) return;
-  splashHidden = true;
-  SplashScreen.hideAsync();
-}
-
-/** 탭 전환 — 대상이 탭 루트 그대로면 그 탭의 상태(지도 위치 등)를 유지하고 전환만 한다 */
-function switchTab(tab: TabName, url: string) {
-  const target = new URL(url);
-  if (`${target.pathname}${target.search}` !== pathForTab(tab)) requestTabUrl(tab, url);
-  router.navigate(tab === 'index' ? '/' : `/${tab}`);
-}
 
 function openInBrowser(url: string) {
   WebBrowser.openBrowserAsync(url, {
@@ -40,39 +20,33 @@ function openInBrowser(url: string) {
   });
 }
 
-/**
- * 탭 하나가 가진 웹뷰. 탭을 처음 열 때 만들고, 한 번 연 탭은 계속 둔다.
- * 앱 시작 때 네 탭을 한꺼번에 띄우면 보이지 않는 탭도 페이지를 통째로 받는다 —
- * 특히 지도 탭은 CARTO 타일을 받는데, 타일 요청 수가 곧 비용이다(루트 src/lib/map/basemap.ts).
- * 지도를 열지 않은 사람에게도 앱을 켤 때마다 타일 요청이 나가지 않게 한다.
- */
-export function SiteWebView({ tab }: { tab: TabName }) {
-  const focused = useIsFocused();
-  const [opened, setOpened] = useState(focused);
-  // 렌더 중 상태 갱신 — 처음 포커스를 받은 그 렌더에서 바로 웹뷰를 만든다(effect를 기다리면 빈 화면이 한 번 그려진다)
-  if (focused && !opened) setOpened(true);
-  if (!opened) return <View style={styles.container} />;
-  return <TabWebView tab={tab} />;
-}
+type SiteWebViewProps = {
+  /** 웹뷰가 놓인 자리 — 어떤 주소를 여기서 열고 어떤 주소를 탭으로 보낼지 정한다 */
+  host: WebViewHost;
+  webViewRef: RefObject<WebView | null>;
+  initialUrl: string;
+  /** 다른 탭이 맡는 주소로 가려 할 때. 그 탭으로 전환하는 일은 부르는 쪽이 한다 */
+  onSwitchTab: (tab: TabName, url: string) => void;
+  onNavigationStateChange?: (state: WebViewNavigation) => void;
+  onLoadEnd?: () => void;
+};
 
-/** 운영 사이트의 탭 경로를 띄우고 네이티브 기능을 연결한다 */
-function TabWebView({ tab }: { tab: TabName }) {
-  const ref = useRef<WebView>(null);
-  // 다른 탭이 맡겨 둔 주소가 있으면 거기서, 없으면 탭 기본 경로에서 시작한다
-  const initialUri = useMemo(() => takePendingTabUrl(tab) ?? `${SITE_URL}${pathForTab(tab)}`, [tab]);
-  // 웹 탭 바 숨김 · 위치 연결 · 탭 전환 가로채기 (injected-script.ts)
-  const injected = useMemo(() => buildInjectedScript(tab, new URL(SITE_URL).host), [tab]);
+/**
+ * 운영 사이트를 띄우고 네이티브 기능(위치, 외부 링크, 오프라인 안내)을 연결한 웹뷰.
+ * 탭(tab-webview.tsx)과 공용 웹뷰(app/web.tsx)가 함께 쓴다.
+ */
+export function SiteWebView({
+  host,
+  webViewRef: ref,
+  initialUrl,
+  onSwitchTab,
+  onNavigationStateChange,
+  onLoadEnd,
+}: SiteWebViewProps) {
+  // 웹 탭 바 숨김 · 위치 연결 · 탭 전환 가로채기 · 확대 막기 (injected-script.ts)
+  const injected = useMemo(() => buildInjectedScript(host, new URL(SITE_URL).host), [host]);
   // 웹 watchPosition 요청 id → 네이티브 위치 구독. 끌 때 remove()가 필요해서 보관한다
   const watches = useRef(new Map<string, LocationSubscription>());
-
-  // 다른 탭이 이 탭으로 보낸 이동 요청 — 웹뷰 안에서 그 주소로 이동한다
-  useEffect(
-    () =>
-      subscribeTabUrl(tab, (url) => {
-        ref.current?.injectJavaScript(`location.assign(${JSON.stringify(url)}); true;`);
-      }),
-    [tab],
-  );
 
   useEffect(() => {
     const subs = watches.current;
@@ -93,9 +67,9 @@ function TabWebView({ tab }: { tab: TabName }) {
 
     switch (msg.type) {
       case 'switch-tab': {
-        const decision = decideNavigation(msg.url, SITE_URL, tab);
+        const decision = decideNavigation(msg.url, SITE_URL, host);
         if (decision.kind !== 'switchTab') return;
-        switchTab(decision.tab, decision.url);
+        onSwitchTab(decision.tab, decision.url);
         if (msg.back) reply('history.back(); true;');
         return;
       }
@@ -131,48 +105,51 @@ function TabWebView({ tab }: { tab: TabName }) {
   };
 
   // 전체 페이지 이동만 여기로 온다(클라이언트 라우팅은 주입 스크립트가 클릭에서 처리).
-  // 탭 전환은 여기서 하지 않는다 — 로그인 콜백처럼 리다이렉트로 다른 탭 경로에 닿는 흐름이 끊긴다.
+  // 탭에서는 탭 전환을 여기서 하지 않는다 — 로그인 콜백처럼 리다이렉트로 다른 탭 경로에 닿는 흐름이 끊긴다.
+  // 공용 웹뷰는 탭 경로를 열지 않으므로 불러오기 전에 넘긴다.
   const onShouldStartLoadWithRequest = (req: ShouldStartLoadRequest) => {
     if (!req.isTopFrame) return true;
-    const decision = decideNavigation(req.url, SITE_URL, tab);
+    const decision = decideNavigation(req.url, SITE_URL, host);
     if (decision.kind === 'browser') {
       openInBrowser(decision.url);
+      return false;
+    }
+    if (decision.kind === 'switchTab' && host === 'web') {
+      onSwitchTab(decision.tab, decision.url);
       return false;
     }
     return true;
   };
 
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
-      <WebView
-        ref={ref}
-        source={{ uri: initialUri }}
-        style={styles.webview}
-        applicationNameForUserAgent={APP_USER_AGENT}
-        injectedJavaScriptBeforeContentLoaded={injected}
-        onMessage={onMessage}
-        onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-        // 예매 링크 등 target="_blank"·window.open → 인앱 브라우저
-        javaScriptCanOpenWindowsAutomatically
-        onOpenWindow={(e) => {
-          const decision = decideNavigation(e.nativeEvent.targetUrl, SITE_URL, tab);
-          if (decision.kind === 'browser') openInBrowser(decision.url);
-          else ref.current?.injectJavaScript(`location.assign(${JSON.stringify(e.nativeEvent.targetUrl)}); true;`);
-        }}
-        allowsBackForwardNavigationGestures
-        allowsInlineMediaPlayback
-        startInLoadingState
-        onLoadEnd={tab === 'index' ? hideSplashOnce : undefined}
-        // 오프라인이면 다시 시도 화면, iOS가 웹뷰 프로세스를 죽이면 다시 불러온다
-        renderError={() => <OfflineView onRetry={() => ref.current?.reload()} />}
-        onContentProcessDidTerminate={() => ref.current?.reload()}
-        webviewDebuggingEnabled={__DEV__}
-      />
-    </SafeAreaView>
+    <WebView
+      ref={ref}
+      source={{ uri: initialUrl }}
+      style={styles.webview}
+      applicationNameForUserAgent={APP_USER_AGENT}
+      injectedJavaScriptBeforeContentLoaded={injected}
+      onMessage={onMessage}
+      onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+      // 예매 링크 등 target="_blank"·window.open → 인앱 브라우저
+      javaScriptCanOpenWindowsAutomatically
+      onOpenWindow={(e) => {
+        const decision = decideNavigation(e.nativeEvent.targetUrl, SITE_URL, host);
+        if (decision.kind === 'browser') openInBrowser(decision.url);
+        else ref.current?.injectJavaScript(`location.assign(${JSON.stringify(e.nativeEvent.targetUrl)}); true;`);
+      }}
+      allowsBackForwardNavigationGestures
+      allowsInlineMediaPlayback
+      startInLoadingState
+      onLoadEnd={onLoadEnd}
+      onNavigationStateChange={onNavigationStateChange}
+      // 오프라인이면 다시 시도 화면, iOS가 웹뷰 프로세스를 죽이면 다시 불러온다
+      renderError={() => <OfflineView onRetry={() => ref.current?.reload()} />}
+      onContentProcessDidTerminate={() => ref.current?.reload()}
+      webviewDebuggingEnabled={__DEV__}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surfaceBg },
   webview: { flex: 1, backgroundColor: colors.surfaceBg },
 });
