@@ -81,11 +81,12 @@
 
 /*
  * 지역별 상영시간표 링크 — 17개가 한 줄씩 세로로 길게 늘어서던 것을 칸으로 나눈다(2026-12).
- * 칸 하나 = 지역명(위) + "독립영화관 상영시간표"(아래). 모바일 2열 → 768px 4열 → 1024px 5열 → 1280px 6열.
+ * 칸 하나 = 지역명(위) + "독립영화관 상영시간표"(아래). 모바일 3열(압축) → 768px 4열 → 1024px 5열 → 1280px 6열.
+ * 모바일 3열은 칸이 좁아 아래 설명이 "독립영화관 / 상영시간표" 두 줄로 접힌다(keep-all) — 의도된 모양.
  * 같은 폭 그리드 규칙대로 repeat(N, minmax(0, 1fr)) + 칸 min-width: 0.
  */
 .section .regionGrid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-2);
   margin-top: var(--spacing-3);
 }
@@ -117,7 +118,7 @@
   flex-direction: column;
   gap: var(--spacing-1);
   height: 100%;
-  padding: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-button);
   background-color: var(--color-surface-card);
@@ -154,4 +155,10 @@
   font-size: var(--text-meta);
   line-height: 1.4;
   color: var(--color-text-sub);
+}
+
+@media (min-width: 768px) {
+  .section .regionLink {
+    padding: var(--spacing-3);
+  }
 }
