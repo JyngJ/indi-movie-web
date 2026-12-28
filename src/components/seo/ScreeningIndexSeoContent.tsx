@@ -100,11 +100,17 @@ export function ScreeningIndexSeoContent({
       {regions.length > 0 && (
         <nav aria-label="지역별 독립영화관">
           <h2>지역별 독립영화관 상영시간표</h2>
-          <ul>
+          {/* 링크 글자는 "{지역} 독립영화관 상영시간표" 그대로 둔다(SEO 앵커). 보이는 섹션에서는
+              지역명을 위, 나머지를 아래 줄로 나눠 칸으로 늘어놓는다 — 사이 공백 덕에 앵커 글자는 같다 */}
+          <ul className={visible ? styles.regionGrid : undefined}>
             {regions.map((region) => (
               <li key={region}>
-                <Link href={`/films/area/${encodeURIComponent(region)}`}>
-                  {region} 독립영화관 상영시간표
+                <Link
+                  href={`/films/area/${encodeURIComponent(region)}`}
+                  className={visible ? styles.regionLink : undefined}
+                >
+                  <span className={visible ? styles.regionName : undefined}>{region}</span>{' '}
+                  <span className={visible ? styles.regionSuffix : undefined}>독립영화관 상영시간표</span>
                 </Link>
               </li>
             ))}
