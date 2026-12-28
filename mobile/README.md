@@ -22,6 +22,7 @@ React Native(Expo) 앱이에요. 하단 탭 바는 네이티브, 각 탭 화면�
 | `src/app/web.tsx` | 공용 웹뷰 — `/web?page=terms`처럼 이름을 받아 탭 위에 연다. 헤더와 뒤로가기는 앱이 그린다 |
 | `src/lib/web-screens.ts` | 공용 웹뷰가 열 수 있는 화면 목록(이름·주소·제목) |
 | `src/components/site-webview.tsx` | 웹뷰 + 네이티브 연결(위치, 외부 링크, 오프라인). 탭과 공용 웹뷰가 함께 쓴다 |
+| `src/lib/offline-retry.ts` | 오프라인 안내에서 다시 시도하면 실패한 탭을 모두 다시 불러온다 |
 | `src/components/tab-webview.tsx` | 탭의 웹뷰 — 처음 열 때 만들고 계속 둔다 |
 | `src/lib/navigation-policy.ts` | 주소를 어디서 열지 정하는 순수 함수 — 지금 웹뷰 / 다른 탭 / 인앱 브라우저 |
 | `src/lib/web-bridge/injected-script.ts` | 웹 문서에 주입하는 스크립트 |
