@@ -42,7 +42,7 @@
     "prebuild": "expo prebuild -p ios --clean",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/**/*.test.ts"
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\""
   },
   "private": true
 }
