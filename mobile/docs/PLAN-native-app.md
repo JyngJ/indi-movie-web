@@ -97,7 +97,7 @@ mobile/
 - Android 뒤로가기, iOS 스와이프 뒤로가기(웹뷰 히스토리)
 - 스토어 자산, 심사 노트, EAS 릴리스 빌드
 
-브랜치 규칙은 루트 `AGENTS.md`를 따른다(`feature/`·`fix/`·`docs/`, main 직접 작업 금지, PR 없는 머지 금지). Expo 작업 규칙은 `mobile/AGENTS.md`.
+브랜치 규칙은 루트 `AGENTS.md`와 `mobile/AGENTS.md`의 「브랜치·PR」을 따른다. Expo 작업 규칙도 `mobile/AGENTS.md`에 있다.
 
 ---
 

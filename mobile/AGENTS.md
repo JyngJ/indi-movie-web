@@ -1,4 +1,47 @@
-이 폴더(`mobile/`)는 Expo(React Native) 모바일 앱이다. 루트(웹)의 Next.js·UI 감사 규칙은 `src/` 웹 코드용이라 여기에는 적용하지 않는다. 디자인과 화면 문구는 웹을 원본으로 따른다(아래 「디자인·문구」). 브랜치·PR 규칙은 루트 `AGENTS.md`를 따른다. 모바일 우선 패턴·성능·크로스 플랫폼 호환성을 우선적으로 생각한다.
+이 폴더(`mobile/`)는 Expo(React Native) 모바일 앱이다. 루트(웹)의 Next.js·UI 감사 규칙은 `src/` 웹 코드용이라 여기에는 적용하지 않는다. 디자인과 화면 문구는 웹을 원본으로 따른다(아래 「디자인·문구」). 브랜치·PR은 루트 `AGENTS.md`의 규칙에 아래 「브랜치·PR」을 더해 따른다. 모바일 우선 패턴·성능·크로스 플랫폼 호환성을 우선적으로 생각한다.
+
+## 브랜치·PR
+
+GitHub의 `main`에는 보호 설정이 없어 잘못 push하면 그대로 들어간다(2026-12-29 확인). 올리기 전에 아래를 지킨다.
+
+### 만들 때
+
+```bash
+git fetch origin
+git switch --no-track -c feature/app-<설명> origin/main
+```
+
+- 이름은 `<종류>/app-<설명>`, 영문 소문자와 하이픈만 쓴다. 종류는 루트 규칙과 같다(`feature` · `fix` · `docs` · `refactor` · `chore` · `experiment`). 예: `fix/app-geo-watch-cleanup`
+- `--no-track`을 빼지 않는다. 빼면 upstream이 `origin/main`으로 잡히고, `git push`가 실패하면서 `git push origin HEAD:main`을 하라고 안내한다. 이 명령은 `main`에 바로 올리므로 실행하지 않는다.
+- worktree에서는 `main`으로 옮겨 갈 수 없을 때가 있다(다른 worktree가 쓰는 중). 위 명령은 옮겨 가지 않고도 최신 `main`에서 딴다.
+- Orca가 worktree를 만들며 붙인 브랜치(`kkyom/…`)에서는 작업하지 않는다. 위 명령으로 새로 딴다.
+- 이미 머지된 브랜치에 이어서 작업하지 않는다. `main`에서 새로 딴다.
+
+### 담는 것
+
+- 앱 브랜치는 `mobile/`만 바꾼다. 앱에 필요한 웹 변경(계획 문서의 PR-W1 등)은 `app-` 없는 웹 브랜치와 PR로 나눈다. 웹 파일이 섞이면 머지할 때 웹도 배포된다.
+- 웹과 앱을 같이 고쳐야 깨지지 않을 때만 한 PR에 담고, 바꾼 웹 파일과 이유를 PR 본문에 적는다.
+- `git add -A`·`git add .`을 쓰지 않고 파일을 지정해 담는다. 루트의 `pnpm-lock.yaml`·`pnpm-workspace.yaml`은 커밋하지 않는다(이 레포는 npm을 쓴다).
+
+### 올리기 전
+
+push와 PR 생성은 사용자가 말할 때만 한다. 먼저 확인한다.
+
+```bash
+git fetch origin
+git branch --show-current                  # <종류>/app-<설명> 인가 (main이면 멈춘다)
+git log --oneline origin/main..HEAD        # 이번 작업의 커밋만 있는가
+git diff --name-only origin/main...HEAD    # mobile/ 밖의 파일이 없는가
+```
+
+하나라도 다르면 올리지 않고 사용자에게 알린다. 모두 맞으면 올린다.
+
+```bash
+git push -u origin HEAD
+gh pr create --base main
+```
+
+`git push -u origin HEAD`는 지금 브랜치와 같은 이름으로 올린다. `main`에서 실행하면 `main`에 올라가므로 이름부터 확인한다. `experiment/` 브랜치로는 PR을 열지 않는다.
 
 ## 디자인·문구
 
