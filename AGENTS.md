@@ -40,7 +40,6 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - **Never push to `main` directly.** "메인에 반영해줘/넣어두자" always means: push the feature branch and open a pull request for the user to review and merge. It is never permission for a local merge + push.
 - A direct local merge is allowed only when the user explicitly says to skip the PR in that same message; summarize the diff and verification first.
 - Before asking to merge, run the relevant checks for the branch and report any failures clearly.
-- 앱(`mobile/`) 작업은 브랜치를 만들기 전에 `mobile/AGENTS.md`의 「브랜치·PR」을 먼저 읽는다.
 
 ## Architecture Rules
 
