@@ -1,5 +1,10 @@
-/** 네이티브 탭 이름 — src/app의 라우트 파일 이름과 같다 */
+import { WEB_SCREENS } from './web-screens.ts';
+
+/** 네이티브 탭 이름 — src/app/(tabs)의 라우트 이름과 같다 */
 export type TabName = 'map' | 'index' | 'feed' | 'my';
+
+/** 웹뷰가 놓인 자리 — 탭이거나, 탭 위에 뜨는 공용 웹뷰(src/app/web.tsx) */
+export type WebViewHost = TabName | 'web';
 
 /**
  * 사이트 밖이지만 웹뷰 안에서 열어야 하는 호스트 — 카카오 로그인은 웹뷰 안에서 끝나야 세션 쿠키가 남는다.
@@ -10,8 +15,8 @@ export const IN_WEBVIEW_HOSTS = ['kauth.kakao.com', 'accounts.kakao.com', 'login
 /**
  * 웹뷰가 이동하려는 주소를 어디서 열지 정한다. React Native에 의존하지 않는 순수 함수.
  *
- * - stay:      지금 탭의 웹뷰 안에서 이동 (상세 화면 등)
- * - switchTab: 다른 탭이 맡는 경로 — 그 탭으로 전환해서 연다
+ * - stay:      지금 웹뷰 안에서 이동 (상세 화면 등)
+ * - switchTab: 다른 탭이 맡는 경로 — 그 탭으로 전환해서 연다 (공용 웹뷰는 닫고 간다)
  * - browser:   사이트 밖 주소 — 인앱 브라우저로 연다 (예매 사이트 등)
  */
 export type NavigationDecision =
@@ -37,11 +42,27 @@ export function tabForPath(pathname: string): TabName | null {
   return route?.tab ?? null;
 }
 
-/** 웹뷰에 주입하는 tabForPath — 함수는 웹뷰로 못 넘겨서 따로 적는다. 둘이 같은지는 테스트가 검사한다 */
-export const OWNER_TAB_JS = `function ownerTab(routes, path) {
+/**
+ * 탭이 맡는 경로지만 이 자리에서 그대로 여는 것.
+ * 관심 목록(/my/favorites)은 MY 탭 소유지만 공용 웹뷰가 여는 화면이기도 하다.
+ */
+export function stayPathsFor(host: WebViewHost): string[] {
+  return host === 'web' ? WEB_SCREENS.map((screen) => screen.path) : [];
+}
+
+/** 이 자리를 떠나 다른 탭에서 열어야 하는 경로면 그 탭, 아니면 null */
+export function tabToSwitch(host: WebViewHost, pathname: string): TabName | null {
+  if (stayPathsFor(host).includes(pathname)) return null;
+  const owner = tabForPath(pathname);
+  return owner === host ? null : owner;
+}
+
+/** 웹뷰에 주입하는 tabToSwitch — 함수는 웹뷰로 못 넘겨서 따로 적는다. 둘이 같은지는 테스트가 검사한다 */
+export const TAB_TO_SWITCH_JS = `function tabToSwitch(routes, stayPaths, host, path) {
+    if (stayPaths.indexOf(path) >= 0) return null;
     for (var i = 0; i < routes.length; i++) {
       var r = routes[i];
-      if (path === r.path || (r.prefix && path.indexOf(r.path + '/') === 0)) return r.tab;
+      if (path === r.path || (r.prefix && path.indexOf(r.path + '/') === 0)) return r.tab === host ? null : r.tab;
     }
     return null;
   }`;
@@ -59,7 +80,7 @@ export function isSiteUrl(rawUrl: string, siteUrl: string): boolean {
   }
 }
 
-export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: TabName): NavigationDecision {
+export function decideNavigation(rawUrl: string, siteUrl: string, host: WebViewHost): NavigationDecision {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -73,7 +94,7 @@ export function decideNavigation(rawUrl: string, siteUrl: string, currentTab: Ta
     return IN_WEBVIEW_HOSTS.includes(url.hostname) ? { kind: 'stay' } : { kind: 'browser', url: rawUrl };
   }
 
-  const owner = tabForPath(url.pathname);
-  if (owner && owner !== currentTab) return { kind: 'switchTab', tab: owner, url: url.toString() };
+  const tab = tabToSwitch(host, url.pathname);
+  if (tab) return { kind: 'switchTab', tab, url: url.toString() };
   return { kind: 'stay' };
 }

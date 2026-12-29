@@ -1,10 +1,17 @@
 import { Image } from 'expo-image';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
+import { registerRetry, retryAll } from '@/lib/offline-retry';
 
-/** 사이트를 불러오지 못했을 때 웹뷰 자리에 보여 주는 화면 */
+/**
+ * 사이트를 불러오지 못했을 때 웹뷰 자리에 보여 주는 화면.
+ * 버튼을 누르면 이 화면만이 아니라 같은 안내가 떠 있는 다른 탭도 함께 다시 불러온다.
+ */
 export function OfflineView({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => registerRetry(onRetry), [onRetry]);
+
   return (
     <View style={styles.container}>
       <Image
@@ -15,7 +22,7 @@ export function OfflineView({ onRetry }: { onRetry: () => void }) {
       <Text style={styles.title}>인터넷에 연결되지 않았어요</Text>
       <Text style={styles.body}>연결을 확인하고 다시 시도해 주세요</Text>
       <Pressable
-        onPress={onRetry}
+        onPress={retryAll}
         style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         accessibilityRole="button">
         <Text style={styles.buttonLabel}>다시 시도하기</Text>
