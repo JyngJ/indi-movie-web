@@ -14,7 +14,7 @@ export const ADMIN_EVENT_SOURCES: AdminEventSource[] = [
     enabled: true,
     cadence: 'daily',
     health: 'healthy',
-    notes: 'GV 필터링된 상영 일정. cm-icon-screen-1 클래스로 GV 회차 식별.',
+    notes: '월간 상영일정 JSON에서 시네토크 라벨로 GV 회차 식별.',
   },
 
   // ── 더숲아트시네마 ─────────────────────────────────────────────────────────

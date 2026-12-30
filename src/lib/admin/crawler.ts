@@ -44,6 +44,7 @@ import {
 } from './crawler/utils'
 import type { ParseContext, DtryxCinema } from './crawler/utils'
 import { crawlTinyticketEventManager } from './crawler/browser'
+import { fetchKofaScreenings } from './crawler/kofa'
 import { crawlScreenshotOcr, crawlBoardImageOcr } from './crawler/ocr'
 import { crawlHdArtsCenter } from './crawler/hdArtsCenter'
 import { extractKoreanWeekday, inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
@@ -55,7 +56,7 @@ import { parseMoonhwainTimeTableDay, resolveMoonhwainTimeTableDates } from './cr
 import { parseMoonhwainReservationDay, resolveMoonhwainReservationDates } from './crawler/moonhwainReservation'
 import { scanDtryxDates } from './crawler/dtryxScan'
 import { CrawlNotice, NO_OPEN_SESSIONS_PREFIX } from '@/lib/crawl/crawlNotice'
-import { inferCalendarDate, toKstIsoDate } from '@/lib/date'
+import { toKstIsoDate } from '@/lib/date'
 
 interface DtryxMovie {
   MovieCd: string
@@ -1610,96 +1611,34 @@ async function crawlDrfa(context: ParseContext): Promise<CrawledShowtimeCandidat
 }
 
 /* ── 한국영상자료원 시네마테크 KOFA ──────────────────────────────── */
-// HTML structure (confirmed 2026-06):
-//   dl.list-kofa-calendar-1 > dt.txt-month "06월"
-//   > dd > dl.list-day-1 > dt.txt-day "21.일"
-//   > dd > ul.list-detail-1
-//     > li.txt-time > span.icon-dot "HH:MM"
-//     > li.txt-room "1관"
-//     > li.txt-detail > p.txt-1 > a "영화제목"
-//                                > span.cm-icon-screen-1 (GV flag)
-//     > li.txt-detail > div.comment > span.min "108분"
 async function crawlKofaCinematheque(context: ParseContext): Promise<CrawledShowtimeCandidate[]> {
-  const url = context.source.listingUrl
-  const res = await fetch(url, {
-    headers: crawlerHeaders({ accept: 'text/html,*/*' }),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`KOFA fetch failed: HTTP ${res.status}`)
-  const html = await res.text()
+  const screenings = await fetchKofaScreenings(new Date())
 
-  const now = new Date()
-  const today = toKstIsoDate(now)
-  const candidates: CrawledShowtimeCandidate[] = []
-
-  // Parse month blocks
-  for (const calBlock of html.split('<dl class="list-kofa-calendar-1">').slice(1)) {
-    const monthMatch = calBlock.match(/<dt class="txt-month">(\d{1,2})월<\/dt>/)
-    if (!monthMatch) continue
-    const month = parseInt(monthMatch[1], 10)
-
-    // Parse day blocks within this month
-    for (const dayBlock of calBlock.split('<dl class="list-day-1">').slice(1)) {
-      const dayMatch = dayBlock.match(/<dt class="txt-day">(\d{1,2})\.\S+<\/dt>/)
-      if (!dayMatch) continue
-      const day = parseInt(dayMatch[1], 10)
-      const showDate = inferCalendarDate(month, day, now)
-      if (!showDate || showDate < today) continue
-
-      // Parse detail blocks (individual screenings)
-      for (const detailBlock of dayBlock.split('<ul class="list-detail-1">').slice(1)) {
-        const timeMatch = detailBlock.match(/<span class="icon-dot">(\d{1,2}:\d{2})<\/span>/)
-        if (!timeMatch) continue
-        const showTime = timeMatch[1].padStart(5, '0')
-
-        const roomMatch = detailBlock.match(/<li class="txt-room">([^<]+)<\/li>/)
-        const screenName = roomMatch ? roomMatch[1].trim() : '상영관'
-
-        const titleMatch = detailBlock.match(/<p class="txt-1"><a[^>]*>([^<]+)<\/a>/)
-        if (!titleMatch) continue
-        const movieTitle = titleMatch[1].trim()
-
-        const runningMatch = detailBlock.match(/<span class="min"><strong[^>]*>러닝타임<\/strong>(\d+)분<\/span>/)
-        const runningMin = runningMatch ? parseInt(runningMatch[1], 10) : 0
-        let endTime: string | undefined
-        if (runningMin > 0) {
-          const [hh, mm] = showTime.split(':').map(Number)
-          const endMins = hh * 60 + mm + runningMin
-          endTime = `${String(Math.floor(endMins / 60) % 24).padStart(2, '0')}:${String(endMins % 60).padStart(2, '0')}`
-        }
-
-        const isGv = detailBlock.includes('cm-icon-screen-1')
-        const warnings: string[] = []
-        if (isGv) warnings.push('GV: 관객과의 대화 (Guest Visit)')
-
-        const screenIconMatch = detailBlock.match(/cm-icon-screen-([A-Za-z0-9]+)/)
-        const screenIcon = screenIconMatch?.[1] ?? ''
-        const formatText = screenIcon === 'E' ? '영어자막' : ''
-
-        candidates.push(
-          buildCandidate({
-            context,
-            movieTitle,
-            showDate,
-            showTime,
-            endTime,
-            screenName,
-            formatText,
-            seatAvailable: 0,
-            seatTotal: 0,
-            price: 0,
-            bookingUrl: url,
-            rawText: detailBlock.slice(0, 300).replace(/\s+/g, ' '),
-            confidence: 0.92,
-            warnings,
-          }),
-        )
-      }
+  return dedupeCandidates(screenings.map((s) => {
+    let endTime: string | undefined
+    if (s.runningMin > 0) {
+      const [hh, mm] = s.showTime.split(':').map(Number)
+      const endMins = hh * 60 + mm + s.runningMin
+      endTime = `${String(Math.floor(endMins / 60) % 24).padStart(2, '0')}:${String(endMins % 60).padStart(2, '0')}`
     }
-  }
 
-  return dedupeCandidates(candidates)
+    return buildCandidate({
+      context,
+      movieTitle: s.movieTitle,
+      showDate: s.showDate,
+      showTime: s.showTime,
+      endTime,
+      screenName: s.screenName,
+      formatText: s.englishSubtitles ? '영어자막' : '',
+      seatAvailable: 0,
+      seatTotal: 0,
+      price: 0,
+      bookingUrl: context.source.listingUrl,
+      rawText: s.rawText,
+      confidence: 0.92,
+      warnings: s.isGv ? ['GV: 관객과의 대화 (Guest Visit)'] : [],
+    })
+  }))
 }
 
 const CINEQ_TABLE_URL = 'https://www.cineq.co.kr/Theater/MovieTable2'

@@ -1,7 +1,8 @@
 import type { AdminEventSource, CrawledEventCandidate, EventType } from '@/types/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
-import { inferCalendarDate, toKstIsoDate } from '@/lib/date'
+import { toKstIsoDate } from '@/lib/date'
 import { inferMonthDayYear } from '@/lib/date/inferMonthDayYear'
+import { fetchKofaScreenings } from './crawler/kofa'
 
 export interface EventParseContext {
   source: AdminEventSource
@@ -169,75 +170,28 @@ export async function crawlDeosupEvents(
 }
 
 // ── 한국영상자료원 시네마테크 KOFA GV 전용 ─────────────────────────────────
-// 기존 kofaCinematheque 파서에서 isGv=true인 회차만 event_candidates로 변환
-// listingUrl: https://www.koreafilm.or.kr/cinematheque/schedule?keySort=GV
+// 상영 시간표 수집과 같은 어댑터(crawler/kofa.ts)를 읽고 GV(시네토크) 회차만 event_candidates로 변환
 
 export async function crawlKofaEvents(
   context: EventParseContext,
 ): Promise<CrawledEventCandidate[]> {
   const url = context.source.listingUrl
-  const res = await fetch(url, {
-    headers: {
-      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      accept: 'text/html,*/*',
-      'accept-language': 'ko-KR,ko;q=0.9',
-    },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`KOFA GV fetch 실패: HTTP ${res.status}`)
-  const html = await res.text()
+  const screenings = await fetchKofaScreenings(new Date())
 
-  const now = new Date()
-  const today = toKstIsoDate(now)
-  const candidates: CrawledEventCandidate[] = []
-
-  for (const calBlock of html.split('<dl class="list-kofa-calendar-1">').slice(1)) {
-    const monthMatch = calBlock.match(/<dt class="txt-month">(\d{1,2})월<\/dt>/)
-    if (!monthMatch) continue
-    const month = parseInt(monthMatch[1], 10)
-
-    for (const dayBlock of calBlock.split('<dl class="list-day-1">').slice(1)) {
-      const dayMatch = dayBlock.match(/<dt class="txt-day">(\d{1,2})\.\S+<\/dt>/)
-      if (!dayMatch) continue
-      const day = parseInt(dayMatch[1], 10)
-      const eventDate = inferCalendarDate(month, day, now)
-      if (!eventDate || eventDate < today) continue
-
-      for (const detailBlock of dayBlock.split('<ul class="list-detail-1">').slice(1)) {
-        const isGv = detailBlock.includes('cm-icon-screen-1')
-        if (!isGv) continue
-
-        const timeMatch = detailBlock.match(/<span class="icon-dot">(\d{1,2}:\d{2})<\/span>/)
-        if (!timeMatch) continue
-        const eventTime = timeMatch[1].padStart(5, '0')
-
-        const titleMatch = detailBlock.match(/<p class="txt-1"><a[^>]*>([^<]+)<\/a>/)
-        if (!titleMatch) continue
-        const movieTitle = titleMatch[1].trim()
-
-        const roomMatch = detailBlock.match(/<li class="txt-room">([^<]+)<\/li>/)
-        const room = roomMatch ? roomMatch[1].trim() : ''
-
-        candidates.push(
-          buildEventCandidate({
-            context,
-            eventType: 'gv',
-            title: `GV: <${movieTitle}> ${eventDate} ${eventTime}${room ? ` (${room})` : ''}`,
-            movieTitle,
-            eventDate,
-            eventTime,
-            sourceUrl: url,
-            bookingUrl: url,
-            rawText: detailBlock.slice(0, 300).replace(/\s+/g, ' '),
-            confidence: 0.93,
-          }),
-        )
-      }
-    }
-  }
-
-  return dedupEventCandidates(candidates)
+  return dedupEventCandidates(screenings.filter((s) => s.isGv).map((s) =>
+    buildEventCandidate({
+      context,
+      eventType: 'gv',
+      title: `GV: <${s.movieTitle}> ${s.showDate} ${s.showTime} (${s.screenName})`,
+      movieTitle: s.movieTitle,
+      eventDate: s.showDate,
+      eventTime: s.showTime,
+      sourceUrl: url,
+      bookingUrl: url,
+      rawText: s.rawText,
+      confidence: 0.93,
+    }),
+  ))
 }
 
 // ── 씨네큐브 씨네토크 (cinecube.co.kr/event/EG002) ─────────────────────────
