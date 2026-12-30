@@ -715,7 +715,7 @@ export const ADMIN_THEATER_SOURCES: AdminTheaterSource[] = [
     enabled: true,
     cadence: 'daily',
     health: 'healthy',
-    notes: '서울 마포구 상암동. SSR HTML 파싱. GV는 cm-icon-screen-1 클래스로 구조화 탐지.',
+    notes: '서울 마포구 상암동. 2026-12 사이트 개편 후 월간 상영일정 JSON을 읽는다. GV는 시네토크 라벨.',
   },
 
 ]

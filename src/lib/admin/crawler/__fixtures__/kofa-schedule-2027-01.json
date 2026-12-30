@@ -1,0 +1,547 @@
+{
+ "schedule": {
+  "periodStart": "2027-01-01",
+  "nextEnabled": false,
+  "nextDate": "2027-02-01",
+  "days": [
+   {
+    "date": "2026-12-29",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나홀로 집에 2 (4K)",
+      "runtime": "118",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "지하의 하이재킹",
+      "runtime": "104",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2026-12-30",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "해리가 샐리를 만났을 때 (4K)",
+      "runtime": "96",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "아파트 열쇠를 빌려드립니다 (4K)",
+      "runtime": "125",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2026-12-31",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "지하의 하이재킹",
+      "runtime": "104",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "대만구의 갈비뼈",
+      "runtime": "70",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-02",
+    "screenings": [
+     {
+      "time": "12:30",
+      "venue": "시네마테크KOFA 2관",
+      "title": "안개 속의 코끼리",
+      "runtime": "108",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "15:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "디거 (4K)",
+      "runtime": "129",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "18:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "크로노바이저",
+      "runtime": "99",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-05",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "워킹 걸스 (1986)",
+      "runtime": "94",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "워킹 걸 (1988) (4K)",
+      "runtime": "114",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-06",
+    "screenings": [
+     {
+      "time": "14:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "호수",
+      "runtime": "81",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "발보나 이야기",
+      "runtime": "124",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "붉은 바위에 아이들이 있다",
+      "runtime": "91",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-07",
+    "screenings": [
+     {
+      "time": "14:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "성공의 달콤한 향기",
+      "runtime": "97",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "16:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "킹 오브 뉴욕",
+      "runtime": "103",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "킹 오브 스태튼 아일랜드",
+      "runtime": "137",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-08",
+    "screenings": [
+     {
+      "time": "15:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 1부 - 모스크바의 마지막 공기 (챕터 1~3)",
+      "runtime": "198",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 1부 - 모스크바의 마지막 공기 (챕터 4~5)",
+      "runtime": "125",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-09",
+    "screenings": [
+     {
+      "time": "13:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 2부 - 탈출 (챕터 1~3)",
+      "runtime": "192",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "17:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 2부 - 탈출 (챕터 4~5)",
+      "runtime": "164",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-12",
+    "screenings": [
+     {
+      "time": "15:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 1부 - 모스크바의 마지막 공기 (챕터 1~3)",
+      "runtime": "198",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 1부 - 모스크바의 마지막 공기 (챕터 4~5)",
+      "runtime": "125",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-13",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "샤프트 (4K)",
+      "runtime": "100",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "킹 오브 뉴욕",
+      "runtime": "103",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-14",
+    "screenings": [
+     {
+      "time": "13:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 2부 - 탈출 (챕터 1~3)",
+      "runtime": "192",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "18:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "나의 불온한 친구들 2부 - 탈출 (챕터 4~5)",
+      "runtime": "164",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-15",
+    "screenings": [
+     {
+      "time": "13:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "티파니에서 아침을 (4K)",
+      "runtime": "110",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "16:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "리틀 오데사",
+      "runtime": "98",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "바보 헨리",
+      "runtime": "137",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-16",
+    "screenings": [
+     {
+      "time": "13:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "월 스트리트 (4K)",
+      "runtime": "126",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "성공의 달콤한 향기",
+      "runtime": "97",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "18:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "파리 이즈 버닝",
+      "runtime": "77",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-19",
+    "screenings": [
+     {
+      "time": "13:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "바보 헨리",
+      "runtime": "137",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "17:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "집에서 온 소식",
+      "runtime": "89",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": true
+     },
+     {
+      "time": "19:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "머큐리얼 뉴욕",
+      "runtime": "68",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": true
+     }
+    ]
+   },
+   {
+    "date": "2027-01-20",
+    "screenings": [
+     {
+      "time": "14:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "안개 속의 코끼리",
+      "runtime": "108",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "17:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "대만구의 갈비뼈",
+      "runtime": "70",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "크로노바이저",
+      "runtime": "99",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-21",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "워킹 걸 (1988) (4K)",
+      "runtime": "114",
+      "events": [
+       "이벤트"
+      ],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "리틀 오데사",
+      "runtime": "98",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-22",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "월 스트리트 (4K)",
+      "runtime": "126",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "샤프트 (4K)",
+      "runtime": "100",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-23",
+    "screenings": [
+     {
+      "time": "13:30",
+      "venue": "시네마테크KOFA 1관",
+      "title": "[ENCORE] 블록 파티",
+      "runtime": "103",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "17:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "꿈꾸던 모험",
+      "runtime": "164",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-26",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "붉은 바위에 아이들이 있다",
+      "runtime": "91",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 2관",
+      "title": "발보나 이야기",
+      "runtime": "124",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-27",
+    "screenings": [
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "킹 오브 스태튼 아일랜드",
+      "runtime": "137",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "티파니에서 아침을 (4K)",
+      "runtime": "110",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   },
+   {
+    "date": "2027-01-28",
+    "screenings": [
+     {
+      "time": "13:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "디거 (4K)",
+      "runtime": "129",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "16:00",
+      "venue": "시네마테크KOFA 1관",
+      "title": "꿈꾸던 모험",
+      "runtime": "164",
+      "events": [],
+      "englishSubtitles": false
+     },
+     {
+      "time": "19:30",
+      "venue": "시네마테크KOFA 2관",
+      "title": "호수",
+      "runtime": "81",
+      "events": [],
+      "englishSubtitles": false
+     }
+    ]
+   }
+  ]
+ }
+}
