@@ -27,14 +27,14 @@ const compute = unstable_cache(
     for (let offset = 0; ; offset += PAGE) {
       const { data, error } = await supabase
         .from('movies')
-        .select('id, updated_at, year, director, nation, genre, movie_details(synopsis)')
+        .select('id, updated_at, year, director, nation, genre, movie_details(synopsis, certification)')
         .order('id')
         .range(offset, offset + PAGE - 1)
       if (error) throw new Error(`getReopenedMovies: ${error.message}`)
       for (const row of data ?? []) {
         const id = String(row.id)
         if (upcoming.has(id)) continue
-        const details = (Array.isArray(row.movie_details) ? row.movie_details[0] : row.movie_details) as { synopsis?: string | null } | null
+        const details = (Array.isArray(row.movie_details) ? row.movie_details[0] : row.movie_details) as { synopsis?: string | null; certification?: string | null } | null
         const director = (row.director as string[] | null) ?? []
         const similar = pickSimilarNowShowing({
           id,
@@ -42,6 +42,7 @@ const compute = unstable_cache(
           genre: (row.genre as string[] | null) ?? [],
           nation: (row.nation as string | null) ?? null,
           year: row.year != null ? Number(row.year) : null,
+          certification: details?.certification ?? null,
         }, pool)
         if (shouldIndexMovie({
           hasUpcoming: false,
