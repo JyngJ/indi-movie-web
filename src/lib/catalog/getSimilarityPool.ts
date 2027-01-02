@@ -4,11 +4,12 @@ import { toKstIsoDate } from '@/lib/date'
 import { toSecureImageUrl } from '@/lib/media/imageUrl'
 import { getScreeningIndex } from '@/lib/seo/getScreeningIndex'
 import type { SimilarCandidate } from './similarNowShowing'
+import { commercialMovieIds } from './commercialRelease'
 
 /**
  * 지금 상영 중인 영화의 비교용 정보(장르 포함). 상영 없는 영화 상세가 "비슷한 영화"를 고를 때 쓴다.
  * 상영 목록은 getScreeningIndex(24시간 캐시)를 그대로 쓰고, 장르·관람 등급만 한 번 더 읽어 같은 주기로 캐시한다.
- * 극장 수는 상영 목록에 이미 있어 캐시 밖에서 붙인다.
+ * 상업 개봉작 여부는 상영 목록의 극장 정보로 캐시 밖에서 붙인다(commercialRelease).
  * 날짜를 캐시 키에 넣어 자정을 넘기면 새로 읽는다.
  */
 const getPool = unstable_cache(
@@ -40,7 +41,7 @@ const getPool = unstable_cache(
 
 export async function getSimilarityPool(): Promise<SimilarCandidate[]> {
   const index = await getScreeningIndex()
-  const theaterCount = new Map(index.movies.map((m) => [m.id, m.theaterCount]))
+  const commercial = commercialMovieIds(new Map(index.movies.map((m) => [m.id, m.theaterIds ?? []])))
   const pool = await getPool(toKstIsoDate(new Date()), index.movies.map((m) => m.id).sort())
-  return pool.map((m) => ({ ...m, theaterCount: theaterCount.get(m.id) ?? 0 }))
+  return pool.map((m) => ({ ...m, commercial: commercial.has(m.id) }))
 }

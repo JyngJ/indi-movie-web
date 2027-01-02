@@ -70,9 +70,13 @@ describe('pickSimilarNowShowing', () => {
     expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['kid'])
   })
 
-  it('넓게 걸린 흥행작은 장르가 같아도 뒤로 민다', () => {
-    const pool = [...filler, m('wide', { genre: ['액션', '스릴러'], theaterCount: 48 }), m('small', { genre: ['액션', '스릴러'], theaterCount: 1 })]
-    expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['small', 'wide'])
+  it('상업 개봉작은 장르가 같아도 고르지 않는다 — 같은 감독이거나 아동용 페이지면 남긴다', () => {
+    const pool = [...filler, m('avengers', { genre: ['액션', '스릴러'], commercial: true }), m('indie', { genre: ['액션', '스릴러'] })]
+    expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['indie'])
+    const sameDirector = [...filler, m('avengers', { director: ['연상호'], genre: ['드라마'], commercial: true })]
+    expect(pickSimilarNowShowing(target, sameDirector).map((p) => p.id)).toEqual(['avengers'])
+    const kidsPool = [...filler, m('angry', { genre: ['애니메이션'], commercial: true })]
+    expect(pickSimilarNowShowing({ ...target, director: [], genre: ['애니메이션'] }, kidsPool).map((p) => p.id)).toEqual(['angry'])
   })
 
   it('드문 장르 하나가 점수를 독차지하지 않는다 — 장르 하나 겹친 것보다 둘 겹친 것이 앞선다', () => {

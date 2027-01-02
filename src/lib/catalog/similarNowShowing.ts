@@ -12,8 +12,8 @@ export interface SimilarCandidate {
   posterUrl: string | null
   /** 관람 등급(movie_details.certification) — 아동용 판별에 쓴다. 모르면 비워 둔다 */
   certification?: string | null
-  /** 지금 상영 중인 극장 수 — 넓게 걸린 흥행작을 조금 뒤로 민다. 모르면 비워 둔다 */
-  theaterCount?: number
+  /** 작은영화관 위주로 걸린 상업 개봉작(commercialRelease.ts) — 같은 감독이 아니면 고르지 않는다 */
+  commercial?: boolean
 }
 
 export interface SimilarTarget {
@@ -31,7 +31,7 @@ export type SimilarReason =
   /** 겹친 장르 — 무거운(드문) 순, 최대 2개 */
   | { kind: 'genre'; names: string[] }
 
-export interface SimilarPick extends Omit<SimilarCandidate, 'genre' | 'certification' | 'theaterCount'> {
+export interface SimilarPick extends Omit<SimilarCandidate, 'genre' | 'certification' | 'commercial'> {
   reason: SimilarReason
   score: number
 }
@@ -48,8 +48,10 @@ export interface SimilarPick extends Omit<SimilarCandidate, 'genre' | 'certifica
      드문 장르 하나만 겹쳐도 SF 영화와 맞먹었다. 드문 장르끼리는 같은 값으로 묶는다.
    · 아동용(전체관람가 + 애니메이션·가족·어드벤처·판타지·뮤직)은 보는 영화가 아동용일 때만 고른다.
      KMDb 장르에 "애니메이션"이 빠진 극장판 애니가 있어 장르만으로는 못 거른다.
-   · 넓게 걸린 흥행작(WIDE_RELEASE_THEATERS곳 이상)은 점수를 깎는다 — 누구나 아는 영화라 추천 가치가 낮고
-     여러 페이지에 같은 영화가 반복된다.
+   · 상업 개봉작(작은영화관 위주로 걸린 어벤져스·듄 등)은 같은 감독이 아니면 고르지 않는다 — 예술영화를
+     보러 온 사람에게 누구나 아는 영화를 권하는 꼴이고 여러 페이지에 같은 영화가 반복된다. 아동용 영화를
+     보는 페이지에서는 아동용 상업 애니메이션이 곧 비슷한 영화라 남긴다.
+     (처음엔 극장 30곳 이상 감점이었는데, 어벤져스가 2위에 남고 파더랜드 같은 예술영화도 같이 깎였다.)
    · 연도는 ±5년 0.3점에서 가까울수록 크게(ERA_SPAN년에 걸쳐 0까지) 바꿨다 — 2026 스릴러 옆에
      1969·1970 고전 스릴러가 먼저 서던 것.
    · 같은 장르를 다르게 적은 표기(코메디/코미디 등)를 하나로 묶는다. */
@@ -66,8 +68,6 @@ const EXTRA_GENRE_PENALTY = 0.5
 const MAX_GENRE_WEIGHT = 2.5
 /** 감점에 쓰는 남는 장르 하나의 최대 점수 — "실험"처럼 아주 드문 장르 하나 때문에 통째로 빠지지 않게 한다 */
 const MAX_EXTRA_WEIGHT = 1.5
-const WIDE_RELEASE_THEATERS = 30
-const W_WIDE_RELEASE = 2
 const KIDS_CERTIFICATION = '전체관람가'
 const KIDS_GENRES = new Set(['애니메이션', '가족', '어드벤처', '판타지', '뮤직'])
 const TARGET_KIDS_GENRES = new Set(['애니메이션', '가족'])
@@ -125,7 +125,7 @@ export function pickSimilarNowShowing(
     if (m.id === movie.id) continue
 
     const sameDirector = m.director.some((d) => directors.has(norm(d)))
-    if (!sameDirector && !kidsTarget && isKidsMovie(m)) continue
+    if (!sameDirector && !kidsTarget && (isKidsMovie(m) || m.commercial)) continue
 
     const sharedGenres = m.genre
       .filter((g) => genres.has(normGenre(g)))
@@ -135,21 +135,19 @@ export function pickSimilarNowShowing(
     const genreScore = sharedScore > 0
       ? sharedScore - EXTRA_GENRE_PENALTY * extraGenres.reduce((s, g) => s + Math.min(weightOf(g), MAX_EXTRA_WEIGHT), 0)
       : 0
-    const widePenalty = !sameDirector && (m.theaterCount ?? 0) >= WIDE_RELEASE_THEATERS ? W_WIDE_RELEASE : 0
 
-    if (!sameDirector && genreScore - widePenalty < MIN_GENRE_SCORE) continue
+    if (!sameDirector && genreScore < MIN_GENRE_SCORE) continue
 
     const sameNation = [...nations(m.nation)].some((n) => ownNations.has(n))
     const era = movie.year != null && m.year != null ? Math.max(0, 1 - Math.abs(movie.year - m.year) / ERA_SPAN) : 0
     const score = (sameDirector ? W_DIRECTOR : 0)
       + genreScore
-      - widePenalty
       + (genreScore > 0 && sameNation ? W_NATION : 0)
       + (genreScore > 0 ? W_ERA * era : 0)
 
     const reason: SimilarReason = sameDirector ? { kind: 'director' } : { kind: 'genre', names: sharedGenres.slice(0, 2) }
 
-    const { genre: _genre, certification: _certification, theaterCount: _theaterCount, ...rest } = m
+    const { genre: _genre, certification: _certification, commercial: _commercial, ...rest } = m
     picks.push({ ...rest, reason, score })
   }
 
