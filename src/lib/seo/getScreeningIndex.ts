@@ -28,6 +28,8 @@ export interface ScreeningMovie {
   director: string[]
   nation: string | null
   posterUrl: string | null
+  /** 전국에서 이 영화를 거는 극장 수 — 지역으로 걸러도 전국 값이다 */
+  theaterCount?: number
 }
 
 export interface ScreeningTheater {
@@ -144,6 +146,7 @@ const getNationalIndex = unstable_cache(
       director: (m.director as string[] | null) ?? [],
       nation: m.nation != null ? String(m.nation) : null,
       posterUrl: m.poster_url != null ? String(m.poster_url) : null,
+      theaterCount: theaterIdsByMovie[String(m.id)]?.length ?? 0,
     }))
 
     return { date: today, theaters, movies, theaterIdsByMovie }

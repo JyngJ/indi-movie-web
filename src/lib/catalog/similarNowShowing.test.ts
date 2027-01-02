@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { genreWeights, pickSimilarNowShowing, similarReasonLabel, type SimilarCandidate } from './similarNowShowing'
+import { genreWeights, isKidsMovie, normGenre, pickSimilarNowShowing, similarReasonLabel, type SimilarCandidate } from './similarNowShowing'
 
 const m = (id: string, over: Partial<SimilarCandidate> = {}): SimilarCandidate => ({
   id, title: id, year: 2020, director: [], nation: '한국', genre: ['드라마'], posterUrl: null, ...over,
@@ -50,6 +50,58 @@ describe('pickSimilarNowShowing', () => {
     expect(similarReasonLabel(picks.find((p) => p.id === 'g')!.reason)).toBe('스릴러')
     const both = pickSimilarNowShowing(target, [...filler, m('b', { genre: ['액션', '스릴러'] })])
     expect(similarReasonLabel(both[0].reason).split('·').sort()).toEqual(['스릴러', '액션'])
+  })
+
+  it('아동용(전체관람가 + 어드벤처 등)은 보는 영화가 아동용이 아니면 고르지 않는다 — 2001 스페이스 오디세이 옆 뽀로로', () => {
+    const odyssey = { id: 'self', director: ['스탠리 큐브릭'], nation: '미국,영국', year: 1968, genre: ['SF', '어드벤처', '드라마'] }
+    const pool = [
+      ...filler,
+      m('pororo', { genre: ['어드벤처'], certification: '전체관람가' }),
+      m('parcel', { genre: ['어드벤처', '가족'], certification: '전체관람가' }),
+      m('sf', { genre: ['드라마', 'SF'], certification: '15세이상관람가' }),
+    ]
+    expect(pickSimilarNowShowing(odyssey, pool).map((p) => p.id)).toEqual(['sf'])
+    const kidsTarget = { ...odyssey, genre: ['애니메이션', '어드벤처'] }
+    expect(pickSimilarNowShowing(kidsTarget, pool).map((p) => p.id)).toContain('pororo')
+  })
+
+  it('같은 감독이면 아동용이어도 고른다', () => {
+    const pool = [...filler, m('kid', { director: ['연상호'], genre: ['애니메이션'], certification: '전체관람가' })]
+    expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['kid'])
+  })
+
+  it('넓게 걸린 흥행작은 장르가 같아도 뒤로 민다', () => {
+    const pool = [...filler, m('wide', { genre: ['액션', '스릴러'], theaterCount: 48 }), m('small', { genre: ['액션', '스릴러'], theaterCount: 1 })]
+    expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['small', 'wide'])
+  })
+
+  it('드문 장르 하나가 점수를 독차지하지 않는다 — 장르 하나 겹친 것보다 둘 겹친 것이 앞선다', () => {
+    const many = Array.from({ length: 40 }, (_, i) => m(`f${i}`))
+    const pool = [...many, m('one', { genre: ['스릴러'] }), m('two', { genre: ['액션', '스릴러'] }), m('two2', { genre: ['액션', '스릴러'] })]
+    const w = genreWeights(pool)
+    expect(w.get('스릴러')!).toBeLessThanOrEqual(2.5)
+    expect(pickSimilarNowShowing(target, pool).map((p) => p.id).slice(0, 2).sort()).toEqual(['two', 'two2'])
+  })
+
+  it('연도가 가까울수록 앞선다 — 같은 장르면 50년 전 고전보다 요즘 영화', () => {
+    const pool = [...filler, m('old', { genre: ['스릴러'], year: 1969, nation: '이탈리아' }), m('new', { genre: ['스릴러'], year: 2025, nation: '미국' })]
+    expect(pickSimilarNowShowing(target, pool).map((p) => p.id)).toEqual(['new', 'old'])
+  })
+
+  it('같은 장르를 다르게 적어도 겹친 것으로 본다 — 코메디/코미디, 멜로·로맨스', () => {
+    const comedy = { ...target, genre: ['코미디'], director: [] }
+    const pool = [...filler, m('c', { genre: ['코메디'] })]
+    expect(pickSimilarNowShowing(comedy, pool).map((p) => p.id)).toEqual(['c'])
+    expect(normGenre('멜로·로맨스')).toBe(normGenre('멜로/로맨스'))
+  })
+})
+
+describe('isKidsMovie', () => {
+  it('전체관람가이면서 아동 장르가 있어야 아동용', () => {
+    expect(isKidsMovie({ certification: '전체관람가', genre: ['어드벤처'] })).toBe(true)
+    expect(isKidsMovie({ certification: '전체관람가', genre: ['드라마'] })).toBe(false)
+    expect(isKidsMovie({ certification: '12세관람가', genre: ['애니메이션'] })).toBe(false)
+    expect(isKidsMovie({ certification: null, genre: ['가족'] })).toBe(false)
   })
 })
 
